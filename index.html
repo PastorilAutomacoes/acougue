@@ -393,6 +393,8 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem;padding:4px 0}
 .pn-per button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .pn-per input{padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .pn-k{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.pn-kmed{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:-4px}.pn-kmed span{grid-column:2/6;text-align:center;font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;border-top:2px solid var(--line);padding-top:3px}
+.pn-mais{display:block;width:100%;margin-top:8px;border:1px dashed var(--line);border-radius:8px;background:none;padding:7px;color:var(--accent);font:inherit;font-weight:700;font-size:.84rem;cursor:pointer}
 .pn-k .kpi b{font-size:1.5rem}.pn-k i{font-style:normal;font-size:.8rem;color:var(--muted)}
 .pn-up{color:var(--ok)!important}.pn-dn{color:var(--crit)!important}
 .pn-lojas{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
@@ -2377,19 +2379,21 @@ function vPainelLoja(l,a,b,pa,pb){const lj=S.lojas.find(x=>x.id===l),h=todayISO(
   const vd=ds.map(d=>{const v=S.vend?.[l+'|'+d];return v?Object.entries(v.itens||{}).reduce((t,[c,x])=>t+(PM[c]?.bov?x.rs:0),0):0});
   /* carnes mais vendidas */
   const m={};Object.values(S.vend||{}).forEach(v=>{if(v.loja!==l||v.data<a||v.data>b)return;Object.entries(v.itens||{}).forEach(([c,x])=>{if(!bovBal(c,l))return;const q=m[c]||(m[c]={c,kg:0,rs:0,cv:0});q.kg+=x.kg;q.rs+=x.rs;q.cv+=x.kg*custoDe(l,c)})});
-  const top=Object.values(m).sort((x,y)=>y.rs-x.rs).slice(0,10);
+  const todas=Object.values(m).sort((x,y)=>y.rs-x.rs),topAb=!!S.pnTopAb,top=topAb?todas:todas.slice(0,10),pt=perTxt(a,b,h);
   const est=uc?contDe(l,uc):null;
   const kp=`<div class="pn-k">
-    <div class="kpi"><small>Vendas</small><b>${r.vr?rsK(r.vr):'—'}</b>${pnVar(r.vr,ant.vr)}</div>
-    <div class="kpi"><small>Kg vendidos</small><b>${r.vk?kgI(r.vk)+' kg':'—'}</b>${pnVar(r.vk,ant.vk)}</div>
-    ${kpiSobra(sobraReal(l),r.margem)}
-    <div class="kpi"><small>Compras (notas)</small><b>${r.cr?rsK(r.cr):'—'}</b><i>${kgI(r.ck)} kg · ${r.nn} nota${r.nn===1?'':'s'}</i></div>
-    <div class="kpi"><small>Perda na desossa</small><b class="pn-p ${r.perda==null?'':perdaSt(r.perda)}">${pc(r.perda)}</b><i>${r.nConf?`${r.nConf} conferência${r.nConf>1?'s':''}`:'sem conferência no período'}</i></div></div>`;
+    <div class="kpi"><small>Vendas · ${pt}</small><b>${r.vr?rsK(r.vr):'—'}</b>${pnVar(r.vr,ant.vr)}</div>
+    ${(()=>{const D=vcpDados(l),M=D?.med?vcpCalc(D.med):null,ok=!!(M&&M.vr),cor=(v,x,y)=>v==null?'—':`<span class="pn-p ${v<x?'crit':v<y?'warn':'ok'}">${pc(v)}</span>`;
+      return `<div class="kpi"><small>Operação (venda − compra)</small><b>${ok&&M.cr?cor((M.vr-M.cr)/M.vr,.08,.16):'—'}</b></div>
+    <div class="kpi"><small>Financeiro (venda − pago)</small><b>${ok&&D.temPag?cor((M.vr-M.pc)/M.vr,.08,.16):'—'}</b></div>
+    <div class="kpi"><small>Sobra por kg vendido</small><b>${ok&&M.skg!=null?'R$ '+F2.format(M.skg):'—'}</b></div>
+    <div class="kpi"><small>Venda ÷ compra (kg)</small><b>${ok&&M.rkg!=null?pc(M.rkg):'—'}</b></div></div>
+    ${ok?`<div class="pn-kmed"><span>média ${esc(String(D.med.per).replace(/\/\d\d/g,''))}${D.med.parcial?' · com mês em andamento':''}</span></div>`:''}`})()}`;
   const dCom=ds.filter((d,i)=>vd[i]>0&&d!==h),med=dCom.length?dCom.reduce((t,d)=>t+vd[ds.indexOf(d)],0)/dCom.length:0,semV=ds.filter((d,i)=>!vd[i]&&d<h);
   const graf=`<section class="card"><div class="card-h"><h3>Vendas por dia (R$ mil)</h3>${med?`<span class="tag">média ${med>=1e4?rsK(med):rsI(med)}/dia</span>`:''}</div>${vd.some(v=>v>0)?pnBarras(ds.map(d=>dBR(d).slice(0,5)),vd,'Vendas por dia',ds.map(d=>d===h)):`<p class="pn-vazio">${uv?'Sem vendas do Brajan neste período.':'Esta loja ainda não manda vendas pelo Brajan.'}</p>`}
     ${vd.some(v=>v>0)?`<p class="hint">${[semV.length?`Sem venda em ${semV.map(d=>dBR(d).slice(0,5)).join(', ')} (feriado ou loja fechada)`:'',ds.includes(h)?'Hoje em azul claro: o dia ainda não terminou':''].filter(Boolean).join(' · ')}</p>`:''}</section>`;
-  const tops=`<section class="card"><div class="card-h"><h3>Carnes mais vendidas</h3><span class="tag">top 10</span></div>${top.length?`<table class="pn-t"><tr><th>Carne</th><th class="n">Kg</th><th class="n">R$</th><th class="n">Margem</th></tr>
-    ${top.map(q=>{const mg=q.rs?(q.rs-q.cv)/q.rs:null;return `<tr><td>${esc(PM[q.c]?.n||S.custos?.[l]?.itens?.[q.c]?.n||q.c)}</td><td class="n">${kgI(q.kg)}</td><td class="n">${rsI(q.rs)}</td><td class="n"${mg<0?' style="color:var(--crit);font-weight:600"':''}>${pc(mg)}</td></tr>`}).join('')}</table>`:'<p class="pn-vazio">Sem vendas no período.</p>'}</section>`;
+  const tops=`<section class="card"><div class="card-h"><h3>Carnes vendidas · ${pt}</h3><span class="tag">${todas.length} carne${todas.length===1?'':'s'}</span></div>${top.length?`<table class="pn-t"><tr><th>Carne</th><th class="n">Kg</th><th class="n">R$</th><th class="n">Margem</th></tr>
+    ${top.map(q=>{const mg=q.rs?(q.rs-q.cv)/q.rs:null;return `<tr><td>${esc(PM[q.c]?.n||S.custos?.[l]?.itens?.[q.c]?.n||q.c)}</td><td class="n">${kgI(q.kg)}</td><td class="n">${rsI(q.rs)}</td><td class="n"${mg<0?' style="color:var(--crit);font-weight:600"':''}>${pc(mg)}</td></tr>`}).join('')}</table>${todas.length>10?`<button type="button" class="pn-mais" data-act="pn-top-tg">${topAb?'▴ Mostrar só as 10 primeiras':`▾ Ver todas as carnes (${todas.length})`}</button>`:''}`:'<p class="pn-vazio">Sem vendas no período.</p>'}</section>`;
   /* notas de entrada: todas as notas emitidas para a loja no período (Brajan/XML, ou foto enquanto o XML não chega) e as recebidas ainda sem pesagem */
   const nm=new Map();notasBal().filter(n=>n.loja===l&&n.data>=a&&n.data<=b&&(n.transf||(n.brajan?n.itens.length&&bovDaNota(n).kg>0:!n.itens?.length||bovDaNota(n).kg>0))).forEach(n=>nm.set(nkey(n),n));
   const bl=brajanLoja(l);
@@ -2403,9 +2407,8 @@ function vPainelLoja(l,a,b,pa,pb){const lj=S.lojas.find(x=>x.id===l),h=todayISO(
   const L=notas.map(n=>({n,x:sitN(n)})),nao=L.filter(o=>o.x.st==='crit'&&o.x.t==='Não conferida').length,semp=L.filter(o=>o.x.act==='startrec').length;
   const bq=n=>n.itens?.length?bovDaNota(n):{kg:n.kg||0,rs:n.v||0};
   const conta=n=>entrou(n)&&!n.fora,tk=notas.filter(conta).reduce((t,n)=>t+bq(n).kg,0),tv=notas.filter(conta).reduce((t,n)=>t+bq(n).rs,0);
-  const notasH=`<section class="card"><div class="card-h"><h3>Notas de entrada</h3><span class="tag">${notas.length} nota${notas.length===1?'':'s'} · ${kgI(tk)} kg · ${rsK(tv)}</span></div>
-    <p class="hint">${nao||semp?[nao?`<b>${nao}</b> não conferida${nao>1?'s':''}`:'',semp?`<b>${semp}</b> recebida${semp>1?'s':''} sem pesagem`:''].filter(Boolean).join(' · ')+'.':notas.length?'Todas conferidas.':''} Só carne bovina (kg e R$ com S.T., sem miúdos). Frango, suíno e nota só de miúdos não aparecem.</p>
-    ${L.some(o=>o.n.fora)?'<p class="hint"><b>Nº não achado no Brajan:</b> a nota foi recebida no app com um número que não existe no Brajan (provável erro de digitação). Corrija o número na aba Nota Fiscal.</p>':''}
+  const notasH=`<section class="card"><div class="card-h"><h3>Notas de entrada · ${pt}</h3><span class="tag">${notas.length} nota${notas.length===1?'':'s'} · ${kgI(tk)} kg · ${rsK(tv)}</span></div>
+    ${nao||semp?`<p class="hint">${[nao?`<b>${nao}</b> não conferida${nao>1?'s':''}`:'',semp?`<b>${semp}</b> recebida${semp>1?'s':''} sem pesagem`:''].filter(Boolean).join(' · ')}</p>`:''}
     ${notas.length?`<div class="pn-notas"><div class="pn-nl pn-nh"><span>Nota · fornecedor</span><span>Data</span><span class="n">Kg</span><span class="n">R$</span><span></span></div>${L.map(({n,x})=>{const q=bq(n),t=`<span class="pn-nf"><b>${esc(n.nf)}</b> · ${esc(fnome(n))}</span><span class="pn-nk">${dBR(n.data).slice(0,5)}</span><span class="pn-nk n">${q.kg?kgI(q.kg):''}</span><span class="pn-nk n">${q.rs?rs(q.rs):''}</span><span class="pill ${x.st}">${x.t}</span>`;
       return x.act?`<button type="button" class="pn-nl" data-act="${x.act}" data-id="${x.id}">${t}</button>`:`<div class="pn-nl">${t}</div>`}).join('')}</div>`:'<p class="pn-vazio">Nenhuma nota no período.</p>'}
     ${Object.values(S.comps||{}).some(c=>c.loja===l)?'':'<p class="hint">As notas emitidas para a loja chegam pelo Brajan. Enquanto isso, aparecem só as recebidas no app.</p>'}</section>`;
@@ -2541,6 +2544,9 @@ function exportarCmp(){if(typeof XLSX==='undefined'){toast('Sem a biblioteca do 
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:44},...com.map(()=>({wch:26})),{wch:26}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Comparativo');
   XLSX.writeFile(wb,`Comparativo das lojas ${todayISO()}.xlsx`);toast('Planilha gerada.')}
 /* sobra real da carne bovina (venda − compra) na média dos meses fechados: o número que vale, no lugar da margem do cadastro */
+/* rótulo curto do período: "dez até hoje", "nov/26", "01/12 a 07/12" */
+const perTxt=(a,b,h=todayISO())=>{if(a===b)return dBR(a).slice(0,5);const mes=a.slice(8)==='01'&&b===fimMes(a),nm=MESES_C[+a.slice(5,7)-1];
+  if(mes)return b>=h?`${nm} até hoje`:`${nm}/${a.slice(2,4)}`;return b>=h?`${dBR(a).slice(0,5)} até hoje`:`${dBR(a).slice(0,5)} a ${dBR(b).slice(0,5)}`};
 function sobraReal(l){const D=vcpDados(l),M=D?.med;if(!M||!M.vr)return null;return{v:(M.vr-M.cr)/M.vr,per:M.per}}
 function sobraRealTodas(){const C=cmpDados();if(!C.T||!C.T.vr)return null;return{v:(C.T.vr-C.T.cr)/C.T.vr,per:C.sel.length>1?`${mesRot(C.sel[0])} a ${mesRot(C.sel[C.sel.length-1])}`:mesRot(C.sel[0])}}
 const kpiSobra=(x,sist)=>`<div class="kpi"><small>Sobra real (venda − compra)</small><b class="pn-p ${x?(x.v<.08?'crit':x.v<.16?'warn':'ok'):''}">${x?pc(x.v):'—'}</b><i>${x?`média ${x.per}`:'sem mês fechado do Brajan'}${sist!=null?` · sistema mostra ${pc(sist)}`:''}</i></div>`;
@@ -2562,7 +2568,7 @@ function vPainel(){
     <div class="kpi"><small>Perda na desossa</small><b>${pc(T.perda)}</b><i>limite de atenção ${S.set.perdaAt}%</i></div></div>`;
   let pend=[];
   /* período das vendas no cartão (o resto do cartão é a média dos meses fechados) */
-  const pvl=a===b?dBR(a).slice(0,5):b>=h?(a.slice(8)==='01'?`${MESES_C[+a.slice(5,7)-1]} até hoje`:`${dBR(a).slice(0,5)} até hoje`):`${dBR(a).slice(0,5)} a ${dBR(b).slice(0,5)}`;
+  const pvl=perTxt(a,b,h);
   const lojas=`<div class="pn-lojas">${L.map(({l,r,uc,uv})=>{const tags=[];let st='ok';
     const atr=!uc?'Sem contagem':dias(uc,h)>7?'Contagem atrasada':'';if(atr){tags.push(['warn',atr]);st='warn'}
     if(r.perda!=null&&r.perda*100>=S.set.perdaCrit){tags.push(['crit','Perda acima do limite']);st='crit'}else if(r.perda!=null&&r.perda*100>=S.set.perdaAt){tags.push(['warn','Perda em atenção']);if(st==='ok')st='warn'}
@@ -2788,6 +2794,7 @@ const A={
     const old=f.edit?S.transfs.find(x=>x.id===f.edit):null,t={id:old?old.id:'tf'+Date.now(),data:f.data,hora:f.hora||'',de:+f.de,para:+f.para,itens,por:quemSou(),quando:nowBR(),...(old?{criada:old.criada||old.quando,criadaPor:old.criadaPor||old.por}:{})};
     S.transfs=[...S.transfs.filter(x=>x!==old),t];S.tf=tfNova();save();render();toast(old?'Transferência corrigida.':'Transferência salva.')},
   'pend-tg':()=>{S.pendAb=!S.pendAb;render()},
+  'pn-top-tg':()=>{S.pnTopAb=!S.pnTopAb;render()},
   'pend-ok':el=>{pendOk([el.dataset.k])},
   'pend-ok-tudo':()=>{if(confirm('Marcar todas as pendências como vistas? Elas só voltam se mudarem.'))pendOk(PEND_K)},
   'vcp-tg':el=>{const k=el.dataset.v;S.vcpAb={...(S.vcpAb||{}),[k]:!vcpAb(k)};render()},
