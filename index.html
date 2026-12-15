@@ -400,7 +400,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem;padding:4px 0}
 .pn-lj:hover{box-shadow:0 2px 8px rgba(14,26,58,.12)}
 .pn-lj.warn{border-top-color:var(--gold)}.pn-lj.crit{border-top-color:var(--crit)}
 .pn-lj h3{margin:0;font-size:1rem}.pn-lj .c{color:var(--muted);font-size:.78rem}
-.pn-lj table{width:100%;border-collapse:collapse;font-size:.86rem}.pn-lj td{padding:3px 0}.pn-lj td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.pn-lj table{width:100%;border-collapse:collapse;font-size:.86rem}.pn-lj .pn-per-l{color:var(--muted);font-size:.72rem;font-weight:400}.pn-lj tr.pn-mh td{color:var(--muted);font-size:.72rem;font-weight:600;text-align:left;padding-top:6px;border-top:1px solid var(--line);text-transform:uppercase;letter-spacing:.03em}.pn-lj td{padding:3px 0}.pn-lj td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .pn-tags{display:flex;flex-wrap:wrap;gap:4px}
 .pn-row{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:12px;align-items:start}
 .pn-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted)}
@@ -2561,6 +2561,8 @@ function vPainel(){
     ${kpiSobra(sobraRealTodas(),T.margem)}
     <div class="kpi"><small>Perda na desossa</small><b>${pc(T.perda)}</b><i>limite de atenção ${S.set.perdaAt}%</i></div></div>`;
   let pend=[];
+  /* período das vendas no cartão (o resto do cartão é a média dos meses fechados) */
+  const pvl=a===b?dBR(a).slice(0,5):b>=h?(a.slice(8)==='01'?`${MESES_C[+a.slice(5,7)-1]} até hoje`:`${dBR(a).slice(0,5)} até hoje`):`${dBR(a).slice(0,5)} a ${dBR(b).slice(0,5)}`;
   const lojas=`<div class="pn-lojas">${L.map(({l,r,uc,uv})=>{const tags=[];let st='ok';
     const atr=!uc?'Sem contagem':dias(uc,h)>7?'Contagem atrasada':'';if(atr){tags.push(['warn',atr]);st='warn'}
     if(r.perda!=null&&r.perda*100>=S.set.perdaCrit){tags.push(['crit','Perda acima do limite']);st='crit'}else if(r.perda!=null&&r.perda*100>=S.set.perdaAt){tags.push(['warn','Perda em atenção']);if(st==='ok')st='warn'}
@@ -2570,7 +2572,8 @@ function vPainel(){
     return `<button type="button" class="pn-lj ${st}" data-act="pn-loja" data-id="${l.id}" title="Abrir o painel da loja"><h3>${esc(l.nome)}</h3><span class="c">${esc(l.cidade||'')}</span>
       ${(()=>{const D=vcpDados(l.id),M=D?.med?vcpCalc(D.med):null,ok=!!(M&&M.vr),fin=ok&&D.temPag?(M.vr-M.pc)/M.vr:null,so=sobraReal(l.id);
         const cor=(v,a,b)=>v==null?'—':`<b class="pn-p ${v<a?'crit':v<b?'warn':'ok'}">${pc(v)}</b>`;
-        return `<table><tr><td>Vendas</td><td>${r.vr?rsK(r.vr):'—'}</td></tr>
+        return `<table><tr><td>Vendas <small class="pn-per-l">${pvl}</small></td><td>${r.vr?rsK(r.vr):'—'}</td></tr>
+        ${ok?`<tr class="pn-mh"><td colspan="2">Média ${esc(String(D.med.per).replace(/\/\d\d/g,''))}${D.med.parcial?' · com mês em andamento':''}</td></tr>`:''}
         <tr><td>Operação (venda − compra)</td><td>${cor(so?so.v:null,.08,.16)}</td></tr>
         <tr><td>Financeiro (venda − pago)</td><td>${cor(fin,.08,.16)}</td></tr>
         <tr><td>Sobra por kg vendido</td><td>${ok&&M.skg!=null?'R$ '+F2.format(M.skg):'—'}</td></tr>
