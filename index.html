@@ -393,7 +393,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem;padding:4px 0}
 .pn-per button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .pn-per input{padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .pn-k{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
-.pn-kmed{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:-4px}.pn-kmed span{grid-column:2/6;text-align:center;font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;border-top:2px solid var(--line);padding-top:3px}
+.pn-kmed{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:-4px}.pn-kmed span{grid-column:2/6;border:2px solid var(--accent);border-top:0;border-radius:0 0 8px 8px;height:10px;margin:2px 4px 22px;position:relative}.pn-kmed b{position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);white-space:nowrap;background:var(--accent);color:#fff;font-size:.82rem;font-weight:700;padding:4px 18px;border-radius:999px;box-shadow:0 0 0 4px var(--bg)}
 .pn-ord{border:0;background:none;padding:0;font:inherit;color:inherit;text-transform:inherit;cursor:pointer;text-decoration:underline dotted}.pn-ord.on{color:var(--accent);text-decoration:none}
 .pn-mais{display:block;width:100%;margin-top:8px;border:1px dashed var(--line);border-radius:8px;background:none;padding:7px;color:var(--accent);font:inherit;font-weight:700;font-size:.84rem;cursor:pointer}
 .pn-k .kpi b{font-size:1.5rem}.pn-k i{font-style:normal;font-size:.8rem;color:var(--muted)}
@@ -403,7 +403,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem;padding:4px 0}
 .pn-lj:hover{box-shadow:0 2px 8px rgba(14,26,58,.12)}
 .pn-lj.warn{border-top-color:var(--gold)}.pn-lj.crit{border-top-color:var(--crit)}
 .pn-lj h3{margin:0;font-size:1rem}.pn-lj .c{color:var(--muted);font-size:.78rem}
-.pn-lj table{width:100%;border-collapse:collapse;font-size:.86rem}.pn-lj .pn-per-l{color:var(--muted);font-size:.72rem;font-weight:400}.pn-lj tr.pn-mh td{color:var(--muted);font-size:.72rem;font-weight:600;text-align:left;padding-top:6px;border-top:1px solid var(--line);text-transform:uppercase;letter-spacing:.03em}.pn-lj td{padding:3px 0}.pn-lj td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.pn-lj table{width:100%;border-collapse:collapse;font-size:.86rem}.pn-lj .pn-per-l{color:var(--muted);font-size:.72rem;font-weight:400}.pn-lj tr.pn-mh td{text-align:left;padding-top:8px;border-top:1px solid var(--line)}.pn-lj tr.pn-mh span{display:inline-block;background:var(--accent);color:#fff;font-size:.72rem;font-weight:700;padding:2px 10px;border-radius:999px}.pn-lj td{padding:3px 0}.pn-lj td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .pn-tags{display:flex;flex-wrap:wrap;gap:4px}
 .pn-row{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:12px;align-items:start}
 .pn-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted)}
@@ -2384,7 +2384,7 @@ function vPainelLoja(l,a,b,pa,pb){const lj=S.lojas.find(x=>x.id===l),h=todayISO(
     <div class="kpi"><small>Financeiro (venda − pago)</small><b>${ok&&D.temPag?cor((M.vr-M.pc)/M.vr,.08,.16):'—'}</b></div>
     <div class="kpi"><small>Sobra por kg vendido</small><b>${ok&&M.skg!=null?'R$ '+F2.format(M.skg):'—'}</b></div>
     <div class="kpi"><small>Venda ÷ compra (kg)</small><b>${ok&&M.rkg!=null?pc(M.rkg):'—'}</b></div></div>
-    ${ok?`<div class="pn-kmed"><span>média ${esc(String(D.med.per).replace(/\/\d\d/g,''))}${D.med.parcial?' · com mês em andamento':''}</span></div>`:''}`})()}`;
+    ${ok?`<div class="pn-kmed"><span><b>Média de ${mesesExt(D.med.meses)}${D.med.parcial?' · com mês em andamento':''}</b></span></div>`:''}`})()}`;
   const dCom=ds.filter((d,i)=>vd[i]>0&&d!==h),med=dCom.length?dCom.reduce((t,d)=>t+vd[ds.indexOf(d)],0)/dCom.length:0,semV=ds.filter((d,i)=>!vd[i]&&d<h);
   const graf=`<section class="card"><div class="card-h"><h3>Vendas por dia (R$ mil)</h3>${med?`<span class="tag">média ${med>=1e4?rsK(med):rsI(med)}/dia</span>`:''}</div>${vd.some(v=>v>0)?pnBarras(ds.map(d=>dBR(d).slice(0,5)),vd,'Vendas por dia',ds.map(d=>d===h)):`<p class="pn-vazio">${uv?'Sem vendas do Brajan neste período.':'Esta loja ainda não manda vendas pelo Brajan.'}</p>`}
     ${vd.some(v=>v>0)?`<p class="hint">${[semV.length?`Sem venda em ${semV.map(d=>dBR(d).slice(0,5)).join(', ')} (feriado ou loja fechada)`:'',ds.includes(h)?'Hoje em azul claro: o dia ainda não terminou':''].filter(Boolean).join(' · ')}</p>`:''}</section>`;
@@ -2540,6 +2540,10 @@ function exportarCmp(){if(typeof XLSX==='undefined'){toast('Sem a biblioteca do 
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:44},...com.map(()=>({wch:26})),{wch:26}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Comparativo');
   XLSX.writeFile(wb,`Comparativo das lojas ${todayISO()}.xlsx`);toast('Planilha gerada.')}
 /* sobra real da carne bovina (venda − compra) na média dos meses fechados: o número que vale, no lugar da margem do cadastro */
+/* meses por extenso: "setembro a novembro" (seguidos) ou "setembro, outubro e dezembro" */
+const MESES_X=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const mesesExt=ms=>{const n=(ms||[]).map(m=>MESES_X[+m.slice(5,7)-1]);if(!n.length)return '';if(n.length===1)return n[0];
+  const seg=ms.every((m,i)=>!i||m===diaMais(fimMes(ms[i-1]+'-01'),1).slice(0,7));return seg?`${n[0]} a ${n[n.length-1]}`:`${n.slice(0,-1).join(', ')} e ${n[n.length-1]}`};
 /* rótulo curto do período: "dez até hoje", "nov/26", "01/12 a 07/12" */
 const perTxt=(a,b,h=todayISO())=>{if(a===b)return dBR(a).slice(0,5);const mes=a.slice(8)==='01'&&b===fimMes(a),nm=MESES_C[+a.slice(5,7)-1];
   if(mes)return b>=h?`${nm} até hoje`:`${nm}/${a.slice(2,4)}`;return b>=h?`${dBR(a).slice(0,5)} até hoje`:`${dBR(a).slice(0,5)} a ${dBR(b).slice(0,5)}`};
@@ -2575,7 +2579,7 @@ function vPainel(){
       ${(()=>{const D=vcpDados(l.id),M=D?.med?vcpCalc(D.med):null,ok=!!(M&&M.vr),fin=ok&&D.temPag?(M.vr-M.pc)/M.vr:null,so=sobraReal(l.id);
         const cor=(v,a,b)=>v==null?'—':`<b class="pn-p ${v<a?'crit':v<b?'warn':'ok'}">${pc(v)}</b>`;
         return `<table><tr><td>Vendas <small class="pn-per-l">${pvl}</small></td><td>${r.vr?rsK(r.vr):'—'}</td></tr>
-        ${ok?`<tr class="pn-mh"><td colspan="2">Média ${esc(String(D.med.per).replace(/\/\d\d/g,''))}${D.med.parcial?' · com mês em andamento':''}</td></tr>`:''}
+        ${ok?`<tr class="pn-mh"><td colspan="2"><span>Média de ${mesesExt(D.med.meses)}${D.med.parcial?' · com mês em andamento':''}</span></td></tr>`:''}
         <tr><td>Operação (venda − compra)</td><td>${cor(so?so.v:null,.08,.16)}</td></tr>
         <tr><td>Financeiro (venda − pago)</td><td>${cor(fin,.08,.16)}</td></tr>
         <tr><td>Sobra por kg vendido</td><td>${ok&&M.skg!=null?'R$ '+F2.format(M.skg):'—'}</td></tr>
