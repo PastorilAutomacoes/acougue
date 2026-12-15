@@ -1223,10 +1223,14 @@ function pecaPorCusto(){
 /* ---------- contagem de estoque ---------- */
 /* nota entra no balanço se chegou DEPOIS da contagem inicial e ANTES da contagem final.
    No dia de uma contagem, vale a hora: nota recebida antes da contagem já está no estoque contado. */
+/* contagem feita no fim do dia, depois das vendas (marcada pelo gestor: fimDia) */
+const contFim=(l,d)=>!!S.conts.find(x=>x.loja===l&&x.data===d)?.fimDia;
 const horaCont=(l,d)=>(S.conts.find(c=>c.loja===l&&c.data===d)?.quando||'').slice(11,16);
 const horaNota=n=>n.hora||S.recs.find(r=>nkey(r)===nkey(n))?.hora||'';
 function noPeriodo(n,a,b){const l=n.loja;
   if(n.data>a&&n.data<b)return true;
+  if(n.data===a&&contFim(l,a))return false; /* contagem da noite: a nota do dia já está nela */
+  if(n.data===b&&contFim(l,b))return true;
   if(n.data===a){const hn=horaNota(n),hc=horaCont(l,a);return !(hn&&hc)||hn>hc} /* sem hora: considera contagem feita cedo */
   if(n.data===b){const hn=horaNota(n),hc=horaCont(l,b);return !!(hn&&hc)&&hn<hc}
   return false}
@@ -1240,7 +1244,8 @@ const bovKg=it=>Object.entries(it).reduce((s,[c,k])=>s+(bovBal(c)?k:0),0);
 const custoDe=(l,c)=>{const x=S.custos?.[l]?.itens?.[c]?.custo;return x>0?x:(PM[c]?.custo||0)};
 const bovRsL=(it,l)=>Object.entries(it||{}).reduce((s,[c,k])=>s+(bovBal(c,l)?k*custoDe(l,c):0),0);
 /* vendas do Brajan entre as contagens: do dia da contagem inicial até a véspera da final (contagem feita de manhã) */
-const vendDias=(l,a,b)=>Object.values(S.vend||{}).filter(v=>v.loja===l&&v.data>=a&&v.data<b);
+/* venda do dia da contagem: entra no período se a contagem final foi à noite; sai se a inicial foi à noite */
+const vendDias=(l,a,b)=>{const fa=contFim(l,a),fb=contFim(l,b);return Object.values(S.vend||{}).filter(v=>v.loja===l&&(fa?v.data>a:v.data>=a)&&(fb?v.data<=b:v.data<b))};
 const bovRs=it=>Object.entries(it).reduce((s,[c,k])=>s+(PM[c]?.bov?k*(PM[c].custo||0):0),0);
 
 /* ---------- mensagens WhatsApp ---------- */
@@ -2455,7 +2460,7 @@ function estqLoja(l){const h=todayISO(),R=refCortes(),fam={},susp=[];EQ_F.forEac
   const C={};EQ_F.forEach(([p,fk,cs])=>cs.forEach(c=>{let d0=base.data,kg=bI[c]||0;cts.filter(x=>x.data>base.data&&it(x)[c]>0).forEach(x=>{d0=x.data;kg=it(x)[c]});C[c]={c,p,fk,n:eqNome(c),d0,kg,ent:0,ven:0,v14:0,v60:0}}));
   /* venda: desde a contagem, últimos 14 dias (ritmo) e últimos 60 (para repartir a entrada entre as carnes da família) */
   const d14=diaMais(h,-14),d60=diaMais(h,-60);
-  Object.values(S.vend||{}).forEach(v=>{if(v.loja!==l)return;Object.entries(v.itens||{}).forEach(([c,x])=>{const g=C[c];if(!g)return;if(v.data>=g.d0)g.ven+=x.kg;if(v.data<h){if(v.data>=d14)g.v14+=x.kg;if(v.data>=d60)g.v60+=x.kg}})});
+  Object.values(S.vend||{}).forEach(v=>{if(v.loja!==l)return;Object.entries(v.itens||{}).forEach(([c,x])=>{const g=C[c];if(!g)return;if(v.data>g.d0||(v.data===g.d0&&!contFim(l,g.d0)))g.ven+=x.kg;if(v.data<h){if(v.data>=d14)g.v14+=x.kg;if(v.data>=d60)g.v60+=x.kg}})});
   const parte=(fk,c)=>{const cs=EQ_F.find(f=>f[1]===fk)[2],t=cs.reduce((s,x)=>s+C[x].v60,0);return t>0?C[c].v60/t:(c===cs[0]?1:0)};
   const uT=k=>(R.T.find(f=>f.k===k)?.usa||0)/100,uD=k=>(R.D.find(f=>f.k===k)?.usa||0)/100;
   const minD=Object.values(C).reduce((m,g)=>g.d0<m?g.d0:m,'9999-12-31');
