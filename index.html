@@ -410,6 +410,10 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem;padding:4px 0}
 .pn-pend li::before{content:"";position:absolute;left:2px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--gold)}
 .pn-pend li.crit::before{background:var(--crit)}.pn-pend li.info::before{background:var(--accent)}
 .pn-pend button{border:0;background:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer;text-align:left}
+.pn-pend li{display:flex;gap:8px;align-items:flex-start}.pn-pend li>span{flex:1;min-width:0}
+.pn-pend .pn-ok{flex:none;text-decoration:none;font-size:.75rem;font-weight:700;color:var(--muted,#667);border:1px solid var(--line,#d6dbe6);border-radius:999px;padding:1px 9px;background:#fff}
+.pn-pend .pn-ok:hover{color:var(--accent);border-color:var(--accent)}
+.pn-okall{float:right;font-size:.75rem;font-weight:600}
 .pn-t{width:100%;border-collapse:collapse;font-size:.88rem}.pn-t th{text-align:left;color:var(--muted);font-size:.74rem;font-weight:600;padding:4px 0}
 .pn-t td{padding:6px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.pn-t td.n,.pn-t th.n{text-align:right}
 .pn-vazio{color:var(--muted);font-size:.86rem}
@@ -889,6 +893,10 @@ function loadDrafts(){try{const d=JSON.parse(localStorage.getItem(KEY+':rasc:'+S
 /* aba aberta: sobrevive ao "puxar para atualizar", mas o app aberto de novo começa em Nota Fiscal */
 const guardaAba=()=>{try{sessionStorage.setItem(KEY+':aba',JSON.stringify({tab:S.tab,openId:S.openId}))}catch(e){}};
 function lerAba(){try{const a=JSON.parse(sessionStorage.getItem(KEY+':aba')||'null');if(a?.tab){S.tab=a.tab;S.openId=a.openId||null}}catch(e){}}
+/* pendência do painel vista pelo gestor: chave pelo texto (sem HTML); guarda só as que ainda aparecem, para a lista não crescer */
+let PEND_K=[];
+const pendKey=t=>{const x=String(t).replace(/<[^>]*>/g,'');let h=0;for(let i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))|0;return(h>>>0).toString(36)};
+function pendOk(ks){const vivas=new Set(PEND_K);S.set.pendOk=[...new Set([...(S.set.pendOk||[]).filter(k=>vivas.has(k)),...ks])];save();render()}
 function save(){resetIdx();saveDrafts();guardaAba();if(TREINO){guardarTreino();return}if(SY.on){guardarCache();agendarEnvio()}}
 
 /* ---------- fotos da nota: vão para o Storage; no documento fica só a referência "sb:caminho" ---------- */
@@ -2552,7 +2560,7 @@ function vPainel(){
     <div class="kpi"><small>Compras (notas)</small><b>${T.cr?rsK(T.cr):'—'}</b><i>${kgI(T.ck)} kg · ${T.nn} nota${T.nn===1?'':'s'}</i></div>
     ${kpiSobra(sobraRealTodas(),T.margem)}
     <div class="kpi"><small>Perda na desossa</small><b>${pc(T.perda)}</b><i>limite de atenção ${S.set.perdaAt}%</i></div></div>`;
-  const pend=[];
+  let pend=[];
   const lojas=`<div class="pn-lojas">${L.map(({l,r,uc,uv})=>{const tags=[];let st='ok';
     const atr=!uc?'Sem contagem':dias(uc,h)>7?'Contagem atrasada':'';if(atr){tags.push(['warn',atr]);st='warn'}
     if(r.perda!=null&&r.perda*100>=S.set.perdaCrit){tags.push(['crit','Perda acima do limite']);st='crit'}else if(r.perda!=null&&r.perda*100>=S.set.perdaAt){tags.push(['warn','Perda em atenção']);if(st==='ok')st='warn'}
@@ -2585,8 +2593,10 @@ function vPainel(){
       else if(x.t==='corte')pend.unshift(['',`<b>Corte fora da proporção</b> · ${nm} · NF ${esc(x.nf)}: ${esc(eqNome(x.c))} pesou ${kgI(x.w)} kg (esperado ~${kgI(x.esp)} kg); usado o % da peça${q(x)}`,x.id]);
       else pend.unshift(['',`<b>Contagem suspeita</b> · ${nm} · ${dBR(x.d0).slice(0,5)}: ${esc(eqNome(x.c))} ${F1.format(x.kg)} kg, mas a loja vende ~${F1.format(x.sem)} kg por semana. Toque para corrigir${q(x)}`,null,'ce-ir',`data-l="${lj.id}" data-d="${x.d0}"`])})});
   /* pendências: mostra 4 e o resto abre ao tocar, para não passar da altura do gráfico */
+  /* OK do gestor: a pendência some (fica em Ajustes, vale em todos os aparelhos); se o texto mudar (outro número, outra loja), ela volta */
+  const OKP=new Set(S.set.pendOk||[]);PEND_K=pend.map(p=>pendKey(p[1]));pend=pend.filter((p,i)=>!OKP.has(PEND_K[i]));
   const pAb=!!S.pendAb,pV=pAb?pend:pend.slice(0,4);
-  const pendH=`<section class="card"><h3>Pendências${pend.length?` <small class="pn-pc">${pend.length}</small>`:''}</h3>${pend.length?`<ul class="pn-pend">${pV.map(([c,t,id,act,ex])=>`<li class="${c}">${act?`<button type="button" data-act="${act}" ${ex||''}>${t}</button>`:id?`<button type="button" data-act="open-conf" data-id="${id}">${t}</button>`:t}</li>`).join('')}</ul>${pend.length>4?`<button type="button" class="lnk" data-act="pend-tg">${pAb?'▴ Mostrar menos':`▾ Ver todas (${pend.length})`}</button>`:''}`:'<p class="pn-vazio">Nada pendente.</p>'}</section>`;
+  const pendH=`<section class="card"><h3>Pendências${pend.length?` <small class="pn-pc">${pend.length}</small>`:''}${pend.length>1?`<button type="button" class="lnk pn-okall" data-act="pend-ok-tudo">OK em todas</button>`:''}</h3>${pend.length?`<ul class="pn-pend">${pV.map(([c,t,id,act,ex])=>`<li class="${c}"><span>${act?`<button type="button" data-act="${act}" ${ex||''}>${t}</button>`:id?`<button type="button" data-act="open-conf" data-id="${id}">${t}</button>`:t}</span><button type="button" class="pn-ok" data-act="pend-ok" data-k="${pendKey(t)}" aria-label="OK, não mostrar mais">OK</button></li>`).join('')}</ul>${pend.length>4?`<button type="button" class="lnk" data-act="pend-tg">${pAb?'▴ Mostrar menos':`▾ Ver todas (${pend.length})`}</button>`:''}`:'<p class="pn-vazio">Nada pendente.</p>'}</section>`;
   const F={};L.forEach(({r})=>Object.entries(r.forn).forEach(([k,f])=>{const x=F[k]||(F[k]={nome:f.nome,kg:0,nf:0,conf:0});x.kg+=f.kg;x.nf+=f.nf;x.conf+=f.conf}));
   const P={},PA={};L.forEach(({r,ant})=>{[[r,P],[ant,PA]].forEach(([o,d])=>Object.entries(o.peca).forEach(([g,q])=>{const x=d[g]||(d[g]={kg:0,v:0});x.kg+=q.kg;x.v+=q.v}))});
   const cm=g=>P[g]?.kg?P[g].v/P[g].kg:null,cma=g=>PA[g]?.kg?PA[g].v/PA[g].kg:null;
@@ -2779,6 +2789,8 @@ const A={
     const old=f.edit?S.transfs.find(x=>x.id===f.edit):null,t={id:old?old.id:'tf'+Date.now(),data:f.data,hora:f.hora||'',de:+f.de,para:+f.para,itens,por:quemSou(),quando:nowBR(),...(old?{criada:old.criada||old.quando,criadaPor:old.criadaPor||old.por}:{})};
     S.transfs=[...S.transfs.filter(x=>x!==old),t];S.tf=tfNova();save();render();toast(old?'Transferência corrigida.':'Transferência salva.')},
   'pend-tg':()=>{S.pendAb=!S.pendAb;render()},
+  'pend-ok':el=>{pendOk([el.dataset.k])},
+  'pend-ok-tudo':()=>{if(confirm('Marcar todas as pendências como vistas? Elas só voltam se mudarem.'))pendOk(PEND_K)},
   'vcp-tg':el=>{const k=el.dataset.v;S.vcpAb={...(S.vcpAb||{}),[k]:!vcpAb(k)};render()},
   'cmp-mes':el=>{const v=el.dataset.v;if(!v){S.cmpSel=null}else{const C=cmpDados(),cur=new Set(C.sel);cur.has(v)?cur.delete(v):cur.add(v);if(!cur.size){toast('Escolha pelo menos um mês.');return}S.cmpSel=[...cur].sort()}render()},
   'cmp-xls':()=>exportarCmp(),
