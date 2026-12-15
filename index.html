@@ -2568,17 +2568,13 @@ function vPainel(){
     tags.push(uv&&dias(uv,h)<=3?['ok','Brajan ok']:uv?['warn','Brajan parado desde '+dBR(uv).slice(0,5)]:['sem','Sem Brajan']);
     r.crit.forEach(({c,perda})=>pend.push(['crit',`${esc(l.nome)}: perda de ${pc(perda)} na NF ${esc(c.nf)} (${esc(fnome(c))})`,c.id]));
     return `<button type="button" class="pn-lj ${st}" data-act="pn-loja" data-id="${l.id}" title="Abrir o painel da loja"><h3>${esc(l.nome)}</h3><span class="c">${esc(l.cidade||'')}</span>
-      ${(()=>{const D=vcpDados(l.id),M=D?.med?vcpCalc(D.med):null,ok=!!(M&&M.vr),fin=ok&&D.temPag?(M.vr-M.pc)/M.vr:null,so=sobraReal(l.id),mk=ok&&M.cr?M.vr/M.cr-1:null;
+      ${(()=>{const D=vcpDados(l.id),M=D?.med?vcpCalc(D.med):null,ok=!!(M&&M.vr),fin=ok&&D.temPag?(M.vr-M.pc)/M.vr:null,so=sobraReal(l.id);
         const cor=(v,a,b)=>v==null?'—':`<b class="pn-p ${v<a?'crit':v<b?'warn':'ok'}">${pc(v)}</b>`;
         return `<table><tr><td>Vendas</td><td>${r.vr?rsK(r.vr):'—'}</td></tr>
-        <tr><td>Markup</td><td>${cor(mk,.0870,.1905)}</td></tr>
-        <tr><td>Operação</td><td>${cor(so?so.v:null,.08,.16)}</td></tr>
+        <tr><td>Operação (venda − compra)</td><td>${cor(so?so.v:null,.08,.16)}</td></tr>
         <tr><td>Financeiro (venda − pago)</td><td>${cor(fin,.08,.16)}</td></tr>
-        <tr><td>Kg vendidos</td><td>${r.vk?kgI(r.vk):'—'}</td></tr>
-        <tr><td>Compras</td><td>${r.ck?kgI(r.ck)+' kg':'—'}</td></tr>
-        <tr><td>Venda ÷ compra (kg)</td><td>${ok&&M.rkg!=null?pc(M.rkg):'—'}</td></tr>
         <tr><td>Sobra por kg vendido</td><td>${ok&&M.skg!=null?'R$ '+F2.format(M.skg):'—'}</td></tr>
-        <tr><td>Perda desossa</td><td>${r.perda==null?'—':`<span class="pill ${perdaSt(r.perda)}">${pc(r.perda)}</span>`}</td></tr>
+        <tr><td>Venda ÷ compra (kg)</td><td>${ok&&M.rkg!=null?pc(M.rkg):'—'}</td></tr>
         <tr class="sep"><td>Última contagem</td><td>${uc?dBR(uc).slice(0,5):'—'}</td></tr>`})()}</table>
       <div class="pn-tags">${tags.map(([c,t])=>`<span class="pill ${c}">${t}</span>`).join('')}</div></button>`}).join('')}</div>`;
   const atras=L.filter(x=>!x.uc||dias(x.uc,h)>7).map(x=>x.l.nome);
