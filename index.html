@@ -2310,16 +2310,12 @@ function vcpFiltro(l,D){const on=new Set(D.F.map(r=>r.m)),hj=todayISO();
   return `<div class="rc-bar vcp-mes"><span class="l">Meses</span>${D.L.filter(r=>r.ck>0&&r.vk>0).map(r=>`<button type="button" class="rc-ch${on.has(r.m)?' on':''}" data-act="vcp-mes" data-id="${l}" data-v="${r.m}">${on.has(r.m)?'✓ ':''}${mesRot(r.m)}${r.fechado?'':` (até ${+hj.slice(8)})`}</button>`).join('')}
     ${D.sel?`<button type="button" class="rc-ch" data-act="vcp-mes" data-id="${l}" data-v="">↺ Padrão (3 últimos fechados)</button>`:''}<span class="hint" style="margin:0 0 0 6px">${D.med?.parcial?'⚠ mês aberto na média: ainda tem nota por chegar':'toque para escolher os meses da média'}</span></div>`}
 function vPainelVCP(l){if(S.role!=='gestor')return '';const D=vcpDados(l);
-  const card=b=>`<section class="card vcp"><div class="card-h"><div><h3>Venda × Compra × Pagamento</h3><p class="hint">Carne bovina por mês. Compra pela emissão da nota (com S.T., sem miúdos), venda pelo cupom, pagamento pela data do boleto (Brajan). Só o gestor vê.</p></div>${D?'<button type="button" class="btn xl" data-act="vcp-xls" data-id="'+l+'">⬇ Exportar Excel</button>':''}</div>${D?vcpFiltro(l,D):''}${b}</section>`;
+  const card=b=>`<section class="card vcp"><div class="card-h"><div><h3>Venda × Compra × Pagamento</h3></div>${D?'<button type="button" class="btn xl" data-act="vcp-xls" data-id="'+l+'">⬇ Exportar Excel</button>':''}</div>${D?vcpFiltro(l,D):''}${b}</section>`;
   if(!D)return card('<p class="pn-vazio">As notas de compra desta loja ainda não chegam pelo Brajan.</p>');
   const M=D.med?vcpCalc(D.med):null;
   const dec=M&&M.ckv&&M.vr?(()=>{const alvo=M.ckv/(1-META_MG),per=D.med.per;
     const fin=D.temPag&&M.vr?(M.vr-M.pc)/M.vr:null,cor=v=>v==null?'':v<0?' cr':'';
-    return `<div class="rc-k vk4"><div class="op"><div class="t">Operação · venda − compra</div><div class="v${cor(M.sp)}">${pc(M.sp)}</div><div class="s">R$ ${kgI(M.sb)} por mês · ${per}</div></div>
-      <div class="fi"><div class="t">Financeiro · venda − pago</div><div class="v${cor(fin)}">${fin==null?'—':pc(fin)}</div><div class="s">${fin==null?'sem pagamentos do Brajan':`R$ ${kgI(M.vr-M.pc)} por mês`}</div></div>
-      <div><div class="t">Venda ÷ compra (kg)</div><div class="v">${M.rkg==null?'—':pc(M.rkg)}</div><div class="s">de cada 100 kg comprados, ${M.rkg==null?'—':kgI(M.rkg*100)} viram venda</div></div>
-      <div><div class="t">Sobra por kg vendido</div><div class="v">R$ ${F2.format(M.skg)}</div><div class="s">custo R$ ${F2.format(M.ckv)} · preço R$ ${F2.format(M.pm)}</div></div></div>
-      <div class="vcp-dec">💡 ${M.sp>=META_MG?`A operação está acima da meta de ${pc(META_MG)}.`:`Para a operação chegar a ${pc(META_MG)}, o preço médio teria que ir de R$ ${F2.format(M.pm)} para <b>R$ ${F2.format(alvo)}</b> (+${pc(alvo/M.pm-1)}).`}</div>`})():'<div class="vcp-dec">Ainda não tem um mês fechado com compra e venda para tirar a média.</div>';
+    return `<div class="vcp-dec">💡 ${M.sp>=META_MG?`A operação está acima da meta de ${pc(META_MG)}.`:`Para a operação chegar a ${pc(META_MG)}, o preço médio teria que ir de R$ ${F2.format(M.pm)} para <b>R$ ${F2.format(alvo)}</b> (+${pc(alvo/M.pm-1)}).`}</div>`})():'<div class="vcp-dec">Ainda não tem um mês fechado com compra e venda para tirar a média.</div>';
   const rows=vcpLinhas(D),C=rows[0].C;
   const hj=todayISO(),th=`<tr><th>${esc(lojaNome(l))}</th>${D.L.map(r=>r.fechado?`<th>${mesRot(r.m)}</th>`:`<th class="p">${mesRot(r.m)} (até dia ${+hj.slice(8)})<small>mês aberto: não conclua</small></th>`).join('')}<th class="m3">${D.sel?'Média dos meses escolhidos':'Média meses fechados'}</th></tr>`;
   const i4=rows.findIndex(r=>r[0]==='sec2'),i5=rows.findIndex(r=>r[0]==='sec3');
@@ -2349,13 +2345,8 @@ function vPainelVCP(l){if(S.role!=='gestor')return '';const D=vcpDados(l);
   const cortes=vPainelCortes(l);
   return card(vcpSec('carne','🥩 Carne bovina',rC,`${dec}${vcpSec('cmes','Mês a mês',`${D.L.map(r=>mesRot(r.m)).join(' · ')} · operação, rendimento e financeiro`,`<div class="tw"><table class="vx"><thead>${th}</thead><tbody>${tbC}${ab}</tbody></table></div>`,'sub')}
       ${cortes?vcpSec('cortes','🔪 Rendimento por corte',cortes.res,cortes.html,'sub'):''}`)
-    +vcpSec('mi','🦴 Miúdos',rM,`${decM?`<div class="vcp-dec mi">${decM}</div>`:''}<p class="hint">Fígado, coração, mocotó, bucho, rabo · fora da conta da carne.</p>
-    <div class="tw"><table class="vx"><thead>${th}</thead><tbody>${tbM}${abM}${mt}</tbody></table></div>`,'mi')
-    +(temS?vcpSec('su','🐖 Suínos',rS,`${decS?`<div class="vcp-dec su">${decS}</div>`:''}<p class="hint">Só suíno de corte · embutidos (linguiça, salsicha, salame, paio) ficam fora.</p>
-    <div class="tw"><table class="vx"><thead>${th}</thead><tbody>${tbS}${abS}${st}</tbody></table></div>`,'su'):'')+`
-    <p class="hint">Operação = o negócio dá resultado (venda menos o que comprei). Financeiro = o dinheiro saiu na hora certa (venda menos o que paguei). Mês aberto em cinza: ainda tem nota por chegar, não tire conclusão dele. Média dos últimos 3 meses fechados. Linhas amarelas são as de decisão; vermelho = negativo.
-    Pago: cada boleto é dividido entre carne e miúdos pela nota que ele paga (frango, suíno e embutidos ficam de fora). Diferença num mês é normal (nota do fim do mês paga no mês seguinte). "Vencido sem baixa" costuma ser boleto pago sem baixa no Brajan: confira com o financeiro.
-    Miúdos ficam fora da conta da carne; não têm osso, então o normal é vender perto de 95% do que entra (vermelho abaixo de 90%).</p>`)}
+    +vcpSec('mi','🦴 Miúdos',rM,`${decM?`<div class="vcp-dec mi">${decM}</div>`:''}    <div class="tw"><table class="vx"><thead>${th}</thead><tbody>${tbM}${abM}${mt}</tbody></table></div>`,'mi')
+    +(temS?vcpSec('su','🐖 Suínos',rS,`${decS?`<div class="vcp-dec su">${decS}</div>`:''}    <div class="tw"><table class="vx"><thead>${th}</thead><tbody>${tbS}${abS}${st}</tbody></table></div>`,'su'):''))}
 function exportarVCP(l){if(typeof XLSX==='undefined'){toast('Sem a biblioteca do Excel. Verifique a internet e tente de novo.');return}
   const D=vcpDados(l);if(!D)return;const rows=vcpLinhas(D),C=rows[0].C,M=D.med?vcpCalc(D.med):null,tx=v=>String(v).replace(/<[^>]+>/g,'');
   const aoa=[[`Venda × Compra × Pagamento — ${lojaNome(l)}`],[`Gerado em ${nowBR()}`],[],['',...D.L.map(r=>mesRot(r.m)+(r.fechado?'':' *')),D.sel?'Média dos meses escolhidos ('+(D.med?.per||'')+')':'Média meses fechados']];
