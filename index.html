@@ -394,6 +394,7 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem;padding:4px 0}
 .pn-per input{padding:5px 8px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .pn-k{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
 .pn-kmed{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:-4px}.pn-kmed span{grid-column:2/6;text-align:center;font-size:.7rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;border-top:2px solid var(--line);padding-top:3px}
+.pn-ord{border:0;background:none;padding:0;font:inherit;color:inherit;text-transform:inherit;cursor:pointer;text-decoration:underline dotted}.pn-ord.on{color:var(--accent);text-decoration:none}
 .pn-mais{display:block;width:100%;margin-top:8px;border:1px dashed var(--line);border-radius:8px;background:none;padding:7px;color:var(--accent);font:inherit;font-weight:700;font-size:.84rem;cursor:pointer}
 .pn-k .kpi b{font-size:1.5rem}.pn-k i{font-style:normal;font-size:.8rem;color:var(--muted)}
 .pn-up{color:var(--ok)!important}.pn-dn{color:var(--crit)!important}
@@ -2370,7 +2371,11 @@ function vPainelLoja(l,a,b,pa,pb){const lj=S.lojas.find(x=>x.id===l),h=todayISO(
   const vd=ds.map(d=>{const v=S.vend?.[l+'|'+d];return v?Object.entries(v.itens||{}).reduce((t,[c,x])=>t+(PM[c]?.bov?x.rs:0),0):0});
   /* carnes mais vendidas */
   const m={};Object.values(S.vend||{}).forEach(v=>{if(v.loja!==l||v.data<a||v.data>b)return;Object.entries(v.itens||{}).forEach(([c,x])=>{if(!bovBal(c,l))return;const q=m[c]||(m[c]={c,kg:0,rs:0,cv:0});q.kg+=x.kg;q.rs+=x.rs;q.cv+=x.kg*custoDe(l,c)})});
-  const todas=Object.values(m).sort((x,y)=>y.rs-x.rs),topAb=!!S.pnTopAb,top=topAb?todas:todas.slice(0,10),pt=perTxt(a,b,h);
+  /* ordem escolhida tocando no título da coluna (Carne A→Z; números do maior para o menor; 2º toque inverte) */
+  const nmC=q=>PM[q.c]?.n||S.custos?.[l]?.itens?.[q.c]?.n||q.c,mgC=q=>q.rs?(q.rs-q.cv)/q.rs:-1e9,O=S.pnTopOrd||{k:'rs',d:-1};
+  const fO={c:(x,y)=>nmC(x).localeCompare(nmC(y),'pt'),kg:(x,y)=>x.kg-y.kg,rs:(x,y)=>x.rs-y.rs,mg:(x,y)=>mgC(x)-mgC(y)}[O.k]||((x,y)=>x.rs-y.rs);
+  const thO=(k,t,n)=>`<th${n?' class="n"':''}><button type="button" class="pn-ord${O.k===k?' on':''}" data-act="pn-top-ord" data-v="${k}">${t}${O.k===k?(O.d>0?' ▲':' ▼'):''}</button></th>`;
+  const todas=Object.values(m).sort((x,y)=>O.d*fO(x,y)),topAb=!!S.pnTopAb,top=topAb?todas:todas.slice(0,10),pt=perTxt(a,b,h);
   const est=uc?contDe(l,uc):null;
   const kp=`<div class="pn-k">
     <div class="kpi"><small>Vendas · ${pt}</small><b>${r.vr?rsK(r.vr):'—'}</b>${pnVar(r.vr,ant.vr)}</div>
@@ -2383,7 +2388,7 @@ function vPainelLoja(l,a,b,pa,pb){const lj=S.lojas.find(x=>x.id===l),h=todayISO(
   const dCom=ds.filter((d,i)=>vd[i]>0&&d!==h),med=dCom.length?dCom.reduce((t,d)=>t+vd[ds.indexOf(d)],0)/dCom.length:0,semV=ds.filter((d,i)=>!vd[i]&&d<h);
   const graf=`<section class="card"><div class="card-h"><h3>Vendas por dia (R$ mil)</h3>${med?`<span class="tag">média ${med>=1e4?rsK(med):rsI(med)}/dia</span>`:''}</div>${vd.some(v=>v>0)?pnBarras(ds.map(d=>dBR(d).slice(0,5)),vd,'Vendas por dia',ds.map(d=>d===h)):`<p class="pn-vazio">${uv?'Sem vendas do Brajan neste período.':'Esta loja ainda não manda vendas pelo Brajan.'}</p>`}
     ${vd.some(v=>v>0)?`<p class="hint">${[semV.length?`Sem venda em ${semV.map(d=>dBR(d).slice(0,5)).join(', ')} (feriado ou loja fechada)`:'',ds.includes(h)?'Hoje em azul claro: o dia ainda não terminou':''].filter(Boolean).join(' · ')}</p>`:''}</section>`;
-  const tops=`<section class="card"><div class="card-h"><h3>Carnes vendidas · ${pt}</h3><span class="tag">${todas.length} carne${todas.length===1?'':'s'}</span></div>${top.length?`<table class="pn-t"><tr><th>Carne</th><th class="n">Kg</th><th class="n">R$</th><th class="n">Margem</th></tr>
+  const tops=`<section class="card"><div class="card-h"><h3>Carnes vendidas · ${pt}</h3><span class="tag">${todas.length} carne${todas.length===1?'':'s'}</span></div>${top.length?`<table class="pn-t"><tr>${thO('c','Carne')}${thO('kg','Kg',1)}${thO('rs','R$',1)}${thO('mg','Margem',1)}</tr>
     ${top.map(q=>{const mg=q.rs?(q.rs-q.cv)/q.rs:null;return `<tr><td>${esc(PM[q.c]?.n||S.custos?.[l]?.itens?.[q.c]?.n||q.c)}</td><td class="n">${kgI(q.kg)}</td><td class="n">${rsI(q.rs)}</td><td class="n"${mg<0?' style="color:var(--crit);font-weight:600"':''}>${pc(mg)}</td></tr>`}).join('')}</table>${todas.length>10?`<button type="button" class="pn-mais" data-act="pn-top-tg">${topAb?'▴ Mostrar só as 10 primeiras':`▾ Ver todas as carnes (${todas.length})`}</button>`:''}`:'<p class="pn-vazio">Sem vendas no período.</p>'}</section>`;
   /* notas de entrada: todas as notas emitidas para a loja no período (Brajan/XML, ou foto enquanto o XML não chega) e as recebidas ainda sem pesagem */
   const nm=new Map();notasBal().filter(n=>n.loja===l&&n.data>=a&&n.data<=b&&(n.transf||(n.brajan?n.itens.length&&bovDaNota(n).kg>0:!n.itens?.length||bovDaNota(n).kg>0))).forEach(n=>nm.set(nkey(n),n));
@@ -2786,6 +2791,7 @@ const A={
     S.transfs=[...S.transfs.filter(x=>x!==old),t];S.tf=tfNova();save();render();toast(old?'Transferência corrigida.':'Transferência salva.')},
   'pend-tg':()=>{S.pendAb=!S.pendAb;render()},
   'pn-top-tg':()=>{S.pnTopAb=!S.pnTopAb;render()},
+  'pn-top-ord':el=>{const k=el.dataset.v,o=S.pnTopOrd||{k:'rs',d:-1};S.pnTopOrd=o.k===k?{k,d:-o.d}:{k,d:k==='c'?1:-1};render()},
   'pend-ok':el=>{pendOk([el.dataset.k])},
   'pend-ok-tudo':()=>{if(confirm('Marcar todas as pendências como vistas? Elas só voltam se mudarem.'))pendOk(PEND_K)},
   'vcp-tg':el=>{const k=el.dataset.v;S.vcpAb={...(S.vcpAb||{}),[k]:!vcpAb(k)};render()},
