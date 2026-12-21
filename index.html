@@ -2032,6 +2032,7 @@ const mesAntes=(iso,k)=>{const d=new Date(+iso.slice(0,4),+iso.slice(5,7)-1-k,1)
 const CALC_INI='2026-09-01',calcIni=d=>d&&d<CALC_INI?CALC_INI:d;
 function pnPeriodo(){const h=todayISO(),p=S.pn.p,livre=p==='livre'&&S.pn.a&&S.pn.b&&S.pn.a<=S.pn.b;let a,b,pa,pb;
   if(p==='hoje'){a=b=h;pa=pb=diaMais(h,-1)}
+  else if(p==='ano'||p==='12m'){a=p==='ano'?h.slice(0,4)+'-01-01':mesAntes(h,11);b=h;const n=Math.round((new Date(b)-new Date(a))/864e5)+1;pb=diaMais(a,-1);pa=diaMais(a,-n)}
   else if(p==='mes'||livre){if(livre){a=S.pn.a;b=S.pn.b}else{a=h.slice(0,8)+'01';b=fimMes(h)}
     const e=b<h?b:h<a?a:h; /* até onde já tem venda */
     if(a.slice(8)==='01'&&b===fimMes(b)&&b<h){ /* meses fechados: os meses anteriores inteiros, cada um com os dias que tem */
@@ -2399,6 +2400,9 @@ function vPainelLoja(l,a,b,pa,pb){const lj=S.lojas.find(x=>x.id===l),h=todayISO(
   /* vendas por dia (no "Hoje", os últimos 7 dias) */
   const d0=a===b?diaMais(a,-6):a,d1=b,ds=[]; /* mostra todos os dias do período; os que ainda não chegaram ficam vazios */for(let d=d0;d<=d1&&ds.length<62;d=diaMais(d,1))ds.push(d);
   const vd=ds.map(d=>{const v=S.vend?.[l+'|'+d];return v?Object.entries(v.itens||{}).reduce((t,[c,x])=>t+(PM[c]?.bov?x.rs:0),0):0});
+  /* período longo (Ano, Últimos 12 meses): o gráfico vira por mês */
+  const porMes=dias(d0,d1)>62,ms=[];if(porMes)for(let m=d0.slice(0,7)+'-01';m<=d1;m=mesAntes(m,-1))ms.push(m.slice(0,7));
+  const vm=ms.map(m=>Object.values(S.vend||{}).reduce((t,v)=>v.loja===l&&String(v.data).slice(0,7)===m?t+Object.entries(v.itens||{}).reduce((s,[c,x])=>s+(PM[c]?.bov?x.rs:0),0):t,0));
   /* carnes mais vendidas */
   const m={};Object.values(S.vend||{}).forEach(v=>{if(v.loja!==l||v.data<a||v.data>b)return;Object.entries(v.itens||{}).forEach(([c,x])=>{if(!bovBal(c,l))return;const q=m[c]||(m[c]={c,kg:0,rs:0,cv:0});q.kg+=x.kg;q.rs+=x.rs;q.cv+=x.kg*custoDe(l,c)})});
   /* ordem escolhida tocando no título da coluna (Carne A→Z; números do maior para o menor; 2º toque inverte) */
@@ -2416,7 +2420,8 @@ function vPainelLoja(l,a,b,pa,pb){const lj=S.lojas.find(x=>x.id===l),h=todayISO(
     <div class="kpi"><small>Venda ÷ compra (kg)</small><b>${ok&&M.rkg!=null?pc(M.rkg):'—'}</b></div></div>
     ${ok?`<div class="pn-kmed"><span><b>Média de ${mesesExt(D.med.meses)}${D.med.parcial?' · com mês em andamento':''}</b></span></div>`:''}`})()}`;
   const dCom=ds.filter((d,i)=>vd[i]>0&&d!==h),med=dCom.length?dCom.reduce((t,d)=>t+vd[ds.indexOf(d)],0)/dCom.length:0,semV=ds.filter((d,i)=>!vd[i]&&d<h);
-  const graf=`<section class="card"><div class="card-h"><h3>Vendas por dia (R$ mil)</h3>${med?`<span class="tag">média ${med>=1e4?rsK(med):rsI(med)}/dia</span>`:''}</div>${vd.some(v=>v>0)?pnBarras(ds.map(d=>dBR(d).slice(0,5)),vd,'Vendas por dia',ds.map(d=>d===h)):`<p class="pn-vazio">${uv?'Sem vendas do Brajan neste período.':'Esta loja ainda não manda vendas pelo Brajan.'}</p>`}
+  const mComV=vm.filter((v,i)=>v>0&&ms[i]!==h.slice(0,7)),medM=mComV.length?mComV.reduce((s,v)=>s+v,0)/mComV.length:0;
+  const graf=porMes?`<section class="card"><div class="card-h"><h3>Vendas por mês (R$ mil)</h3>${medM?`<span class="tag">média ${rsK(medM)}/mês</span>`:''}</div>${vm.some(v=>v>0)?pnBarras(ms.map(m=>mesRot(m+'-01')),vm,'Vendas por mês',ms.map(m=>m===h.slice(0,7))):`<p class="pn-vazio">${uv?'Sem vendas do Brajan neste período.':'Esta loja ainda não manda vendas pelo Brajan.'}</p>`}${ms.includes(h.slice(0,7))&&vm.some(v=>v>0)?'<p class="hint">Mês atual em azul claro: ainda não terminou</p>':''}</section>`:`<section class="card"><div class="card-h"><h3>Vendas por dia (R$ mil)</h3>${med?`<span class="tag">média ${med>=1e4?rsK(med):rsI(med)}/dia</span>`:''}</div>${vd.some(v=>v>0)?pnBarras(ds.map(d=>dBR(d).slice(0,5)),vd,'Vendas por dia',ds.map(d=>d===h)):`<p class="pn-vazio">${uv?'Sem vendas do Brajan neste período.':'Esta loja ainda não manda vendas pelo Brajan.'}</p>`}
     ${vd.some(v=>v>0)?`<p class="hint">${[semV.length?`Sem venda em ${semV.map(d=>dBR(d).slice(0,5)).join(', ')} (feriado ou loja fechada)`:'',ds.includes(h)?'Hoje em azul claro: o dia ainda não terminou':''].filter(Boolean).join(' · ')}</p>`:''}</section>`;
   const tops=`<section class="card"><div class="card-h"><h3>Carnes vendidas · ${pt}</h3><span class="tag">${todas.length} carne${todas.length===1?'':'s'}</span></div>${top.length?`<table class="pn-t"><tr>${thO('c','Carne')}${thO('kg','Kg',1)}${thO('rs','R$',1)}${thO('mg','Margem',1)}</tr>
     ${top.map(q=>{const mg=q.rs?(q.rs-q.cv)/q.rs:null;return `<tr><td>${esc(PM[q.c]?.n||S.custos?.[l]?.itens?.[q.c]?.n||q.c)}</td><td class="n">${kgI(q.kg)}</td><td class="n">${rsI(q.rs)}</td><td class="n"${mg<0?' style="color:var(--crit);font-weight:600"':''}>${pc(mg)}</td></tr>`}).join('')}</table>${todas.length>10?`<button type="button" class="pn-mais" data-act="pn-top-tg">${topAb?'▴ Mostrar só as 10 primeiras':`▾ Ver todas as carnes (${todas.length})`}</button>`:''}`:'<p class="pn-vazio">Sem vendas no período.</p>'}</section>`;
@@ -2575,7 +2580,7 @@ const MESES_X=['janeiro','fevereiro','março','abril','maio','junho','julho','ag
 const mesesExt=ms=>{const n=(ms||[]).map(m=>MESES_X[+m.slice(5,7)-1]);if(!n.length)return '';if(n.length===1)return n[0];
   const seg=ms.every((m,i)=>!i||m===diaMais(fimMes(ms[i-1]+'-01'),1).slice(0,7));return seg?`${n[0]} a ${n[n.length-1]}`:`${n.slice(0,-1).join(', ')} e ${n[n.length-1]}`};
 /* rótulo curto do período: "dez até hoje", "nov/26", "01/12 a 07/12" */
-const perTxt=(a,b,h=todayISO())=>{if(a===b)return dBR(a).slice(0,5);const mes=a.slice(8)==='01'&&b===fimMes(a),nm=MESES_C[+a.slice(5,7)-1];
+const perTxt=(a,b,h=todayISO())=>{if(S.pn?.p==='ano'&&b>=h)return `${a.slice(0,4)} até hoje`;if(S.pn?.p==='12m'&&b>=h)return 'últimos 12 meses';if(a===b)return dBR(a).slice(0,5);const mes=a.slice(8)==='01'&&b===fimMes(a),nm=MESES_C[+a.slice(5,7)-1];
   if(mes)return b>=h?`${nm} até hoje`:`${nm}/${a.slice(2,4)}`;return b>=h?`${dBR(a).slice(0,5)} até hoje`:`${dBR(a).slice(0,5)} a ${dBR(b).slice(0,5)}`};
 function sobraReal(l){const D=vcpDados(l),M=D?.med;if(!M||!M.vr)return null;return{v:(M.vr-M.cr)/M.vr,per:M.per}}
 function sobraRealTodas(){const C=cmpDados();if(!C.T||!C.T.vr)return null;return{v:(C.T.vr-C.T.cr)/C.T.vr,per:C.sel.length>1?`${mesRot(C.sel[0])} a ${mesRot(C.sel[C.sel.length-1])}`:mesRot(C.sel[0])}}
@@ -2587,7 +2592,7 @@ function vPainel(){
   const bt=(k,t)=>`<button type="button" class="${S.pn.p===k?'on':''}" data-act="pn-per" data-v="${k}">${t}</button>`;
   const lj=S.loja?S.lojas.find(x=>x.id===S.loja):null;
   const per=`<section class="card"><div class="pn-top">${lj?'<button type="button" class="btn sm" data-act="pn-todas">← Todas as lojas</button>':''}<h2>${lj?esc(lj.nome):'Painel do gestor'} · ${a===b?dBR(a):`${dBR(a)} a ${dBR(b)}`}</h2>
-    <div class="pn-per">${bt('hoje','Hoje')}${bt('semana','Semana')}${bt('mes','Mês')}${bt('livre','Escolher período')}
+    <div class="pn-per">${bt('hoje','Hoje')}${bt('semana','Semana')}${bt('mes','Mês')}${bt('ano','Ano')}${bt('12m','Últimos 12 meses')}${bt('livre','Escolher período')}
     ${S.pn.p==='livre'?`<input type="date" id="pnA" value="${S.pn.a||a}" aria-label="De"><input type="date" id="pnB" value="${S.pn.b||b}" aria-label="Até">`:''}</div></div>
     <p class="hint">Carne bovina. Vendas e custo: Brajan${L.some(x=>x.uv)?` (último dia recebido: ${dBR(L.map(x=>x.uv).sort().pop())})`:', ainda sem dados'}. Compras: notas de carne bovina com S.T., sem miúdos. Perda: conferências de peso.</p></section>`;
   const kp=`<div class="pn-k">
