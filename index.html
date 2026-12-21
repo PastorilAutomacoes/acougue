@@ -406,6 +406,10 @@ details summary{cursor:pointer;font-weight:600;font-size:.9rem;padding:4px 0}
 .pn-lj table{width:100%;border-collapse:collapse;font-size:.86rem}.pn-lj .pn-per-l{color:var(--muted);font-size:.72rem;font-weight:400}.pn-lj tr.pn-mh td{text-align:left;padding-top:8px;border-top:1px solid var(--line)}.pn-lj tr.pn-mh span{display:inline-block;background:var(--accent);color:#fff;font-size:.72rem;font-weight:700;padding:2px 10px;border-radius:999px}.pn-lj td{padding:3px 0}.pn-lj td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .pn-tags{display:flex;flex-wrap:wrap;gap:4px}
 .pn-row{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:12px;align-items:start}
+.pn-mh3{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.pn-mh3 h3{margin:0}
+.pn-mt{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.pn-mt button{border:0;background:none;padding:4px 10px;font:inherit;font-size:.78rem;font-weight:600;color:var(--muted);cursor:pointer}.pn-mt button.on{background:var(--accent);color:var(--on-accent)}
+.pn-mtab{overflow-x:auto;margin-top:8px}.pn-mtab table{border-collapse:collapse;font-size:.8rem;white-space:nowrap;width:100%}.pn-mtab th,.pn-mtab td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:right}.pn-mtab th:nth-child(-n+2),.pn-mtab td:nth-child(-n+2){text-align:left}.pn-mtab th{color:var(--muted);font-weight:600;background:var(--surface-2)}.pn-mtab td:first-child{font-weight:600;position:sticky;left:0;background:var(--surface)}.pn-mtab tr.t td{font-weight:700;border-top:2px solid var(--fg)}
+.pn-mrod{font-size:.76rem;color:var(--muted);margin:6px 0 0;display:flex;justify-content:space-between;gap:8px}
 .pn-leg{display:flex;flex-wrap:wrap;gap:12px;font-size:.78rem;color:var(--muted)}
 .pn-leg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--c)}
 .pn-pend{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
@@ -2060,16 +2064,37 @@ const dias=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
 function pnVar(x,y,pontos){if(x==null||y==null||!isFinite(x)||!isFinite(y)||(!pontos&&!y))return '';
   const d=pontos?(x-y)*100:(x/y-1)*100;if(Math.abs(d)<.05)return `<i>= ${S._pnCmp||'período anterior'}</i>`;
   return `<i class="${d>0?'pn-up':'pn-dn'}">${d>0?'▲':'▼'} ${F1.format(Math.abs(d))}${pontos?' ponto'+(Math.abs(d)>=2?'s':''):'%'} vs ${S._pnCmp||'período anterior'}</i>`}
-function pnGrafico(){const fim=segunda(todayISO()),sem=[...Array(8)].map((_,i)=>diaMais(fim,-7*(7-i)));
-  const val=sem.map(a=>S.lojas.map(l=>{let t=0;Object.values(S.vend||{}).forEach(v=>{if(v.loja===l.id&&v.data>=a&&v.data<=diaMais(a,6))Object.entries(v.itens||{}).forEach(([c,x])=>{if(PM[c]?.bov)t+=x.rs})});return t/1000}));
-  const mx=Math.max(10,...val.map(w=>w.reduce((s,v)=>s+v,0))),top=Math.ceil(mx/50)*50,H=170,y0=190,k=H/top;
-  let g='';[0,.5,1].forEach(f=>{const y=y0-H*f;g+=`<line x1="40" y1="${y}" x2="630" y2="${y}" stroke="var(--line)"/><text x="34" y="${y+4}" text-anchor="end" fill="var(--muted)">${Math.round(top*f)}</text>`});
-  val.forEach((w,i)=>{let y=y0;const x=52+i*72;w.forEach((v,j)=>{const h=v*k;if(h<=0)return;y-=h;g+=`<rect x="${x}" y="${y.toFixed(1)}" width="46" height="${h.toFixed(1)}" fill="${CORES_LJ[j%6]}"><title>${esc(S.lojas[j].nome)}: R$ ${F1.format(v)} mil</title></rect>`});
-    g+=`<text x="${x+23}" y="${y0+16}" text-anchor="middle" fill="var(--muted)">${dBR(sem[i]).slice(0,5)}</text>`});
-  const vazio=!val.some(w=>w.some(v=>v>0));
-  return `<section class="card"><h3>Vendas por semana (R$ mil)</h3>${vazio?'<p class="pn-vazio">Ainda sem vendas do Brajan nestas semanas.</p>':''}
-    <svg viewBox="0 0 640 215" width="100%" font-size="11" role="img" aria-label="Vendas de carne bovina por semana e por loja">${g}</svg>
-    <div class="pn-leg">${S.lojas.map((l,j)=>`<span style="--c:${CORES_LJ[j%6]}">${esc(l.nome)}</span>`).join('')}</div></section>`}
+/* vendas de carne bovina por mês, últimos 12 meses (o mês atual vai até hoje) — gráfico ou tabela */
+function pnMeses(){const h=todayISO(),ms=[...Array(12)].map((_,i)=>mesAntes(h.slice(0,7)+'-01',11-i).slice(0,7)),ix={};ms.forEach((m,i)=>ix[m]=i);
+  const val=ms.map(()=>S.lojas.map(()=>0)),li={};S.lojas.forEach((l,j)=>li[l.id]=j);
+  Object.values(S.vend||{}).forEach(v=>{const i=ix[String(v.data||'').slice(0,7)],j=li[v.loja];if(i==null||j==null)return;
+    Object.entries(v.itens||{}).forEach(([c,x])=>{if(PM[c]?.bov)val[i][j]+=x.rs})});
+  const z=val.findIndex(w=>w.some(v=>v>0));return{ms,val,h,z:z<0?0:z}}
+function pnGrafico(){const{ms,val,h}=pnMeses(),tab=!!S.pnMesTab,ult=ms.length-1,mil=v=>F1.format(v/1000);
+  const tot=val.map(w=>w.reduce((s,v)=>s+v,0)),vazio=!tot.some(v=>v>0);
+  const tg=`<span class="pn-mt"><button type="button" class="${tab?'':'on'}" data-act="pn-mes-tab" data-v="0">Gráfico</button><button type="button" class="${tab?'on':''}" data-act="pn-mes-tab" data-v="1">Tabela</button></span>`;
+  let corpo;
+  if(tab){const z=pnMeses().z,ms2=ms.slice(z),val2=val.slice(z),tot2=tot.slice(z),lj=S.lojas.map((l,j)=>({l,j})).filter(x=>val.some(w=>w[x.j]>0));
+    corpo=`<div class="pn-mtab"><table><thead><tr><th>Loja</th><th>Cidade</th>${ms2.map((m,i)=>`<th>${mesRot(m+'-01')}${i+z===ult?'*':''}</th>`).join('')}</tr></thead><tbody>
+      ${lj.map(x=>`<tr><td>${esc(x.l.nome)}</td><td>${esc(x.l.cidade||'')}</td>${val2.map(w=>`<td>${w[x.j]?mil(w[x.j]):'—'}</td>`).join('')}</tr>`).join('')}
+      <tr class="t"><td>Total</td><td></td>${tot2.map(v=>`<td>${v?mil(v):'—'}</td>`).join('')}</tr></tbody></table></div>
+      <p class="pn-mrod">R$ mil · *${MESES_X[+h.slice(5,7)-1]} até ${dBR(h).slice(0,5)} <button type="button" class="lnk" data-act="pn-mes-csv">Baixar para Excel</button></p>`}
+  else{const mx=Math.max(10,...tot.map(v=>v/1000)),top=Math.ceil(mx/100)*100,H=170,y0=190,k=H/top;
+    let g='';[0,.5,1].forEach(f=>{const y=y0-H*f;g+=`<line x1="40" y1="${y}" x2="852" y2="${y}" stroke="var(--line)"/><text x="34" y="${y+4}" text-anchor="end" fill="var(--muted)">${Math.round(top*f)}</text>`});
+    val.forEach((w,i)=>{let y=y0;const x=52+i*67;w.forEach((v,j)=>{const hh=v/1000*k;if(hh<=0)return;y-=hh;g+=`<rect x="${x}" y="${y.toFixed(1)}" width="46" height="${hh.toFixed(1)}" fill="${CORES_LJ[j%6]}"${i===ult?' opacity=".55"':''}><title>${esc(S.lojas[j].nome)} · ${mesRot(ms[i]+'-01')}: R$ ${mil(v)} mil</title></rect>`});
+      if(tot[i])g+=`<text x="${x+23}" y="${(y-5).toFixed(1)}" text-anchor="middle" font-weight="700" fill="var(--fg)">${Math.round(tot[i]/1000)}</text>`;
+      g+=`<text x="${x+23}" y="${y0+16}" text-anchor="middle" fill="var(--muted)">${mesRot(ms[i]+'-01')}</text>`});
+    g+=`<text x="${52+ult*67+23}" y="${y0+29}" text-anchor="middle" fill="var(--muted)" font-size="10">até ${dBR(h).slice(0,5)}</text>`;
+    corpo=`<svg viewBox="0 0 860 225" width="100%" font-size="11" role="img" aria-label="Vendas de carne bovina por mês e por loja">${g}</svg>
+      <div class="pn-leg">${S.lojas.map((l,j)=>`<span style="--c:${CORES_LJ[j%6]}">${esc(l.nome)}</span>`).join('')}</div>`}
+  return `<section class="card"><div class="pn-mh3"><h3>Vendas de carne por mês (R$ mil)</h3>${tg}</div>${vazio?'<p class="pn-vazio">Ainda sem vendas do Brajan nestes meses.</p>':''}${corpo}</section>`}
+function pnMesCsv(){let{ms,val,h,z}=pnMeses();ms=ms.slice(z);val=val.slice(z);const n=v=>(v/1000).toFixed(1).replace('.',','),q=s=>`"${String(s).replace(/"/g,'""')}"`;
+  const tot=val.map(w=>w.reduce((s,v)=>s+v,0));
+  const L=[['Loja','Cidade',...ms.map(m=>mesRot(m+'-01'))].map(q).join(';')];
+  S.lojas.forEach((l,j)=>{if(val.some(w=>w[j]>0))L.push([q(l.nome),q(l.cidade||''),...val.map(w=>n(w[j]))].join(';'))});
+  L.push([q('Total'),'',...tot.map(n)].join(';'));L.push('');L.push(q(`Vendas de carne bovina em R$ mil. Mês atual até ${dBR(h)}.`));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download=`vendas-carne-por-mes-${h}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 
 
 /* ---------- Venda × Compra × Pagamento (painel da loja, só gestor) ----------
@@ -2800,6 +2825,8 @@ const A={
     S.transfs=[...S.transfs.filter(x=>x!==old),t];S.tf=tfNova();save();render();toast(old?'Transferência corrigida.':'Transferência salva.')},
   'pend-tg':()=>{S.pendAb=!S.pendAb;render()},
   'pn-top-tg':()=>{S.pnTopAb=!S.pnTopAb;render()},
+  'pn-mes-tab':el=>{S.pnMesTab=el.dataset.v==='1';render()},
+  'pn-mes-csv':()=>pnMesCsv(),
   'pn-top-ord':el=>{const k=el.dataset.v,o=S.pnTopOrd||{k:'rs',d:-1};S.pnTopOrd=o.k===k?{k,d:-o.d}:{k,d:k==='c'?1:-1};render()},
   'pend-ok':el=>{pendOk([el.dataset.k])},
   'pend-ok-tudo':()=>{if(confirm('Marcar todas as pendências como vistas? Elas só voltam se mudarem.'))pendOk(PEND_K)},
