@@ -1011,7 +1011,7 @@ function notaBrajan(x){const F=FCNPJ[x.cnpj];
   const porItem=itens.some(i=>i.st>0),fat=!porItem&&x.total>0&&x.total_produtos>0?x.total/x.total_produtos:1;
   itens.forEach(i=>{i.v=r2(porItem?i.vp+i.st:i.vp*fat)});
   return{loja:x.loja,forn:F?F.id:'c'+x.cnpj,...(F?{}:{fornNome:x.fornecedor}),nf:String(+x.numero||x.numero),chave:x.chave,data:x.emissao,itens,
-    kg:r3(itens.reduce((t,i)=>t+i.kg,0)),v:r2(itens.reduce((t,i)=>t+i.v,0)),fonte:'Brajan',brajan:true,caminho:x.situacao==='a_caminho'}}
+    kg:r3(itens.reduce((t,i)=>t+i.kg,0)),v:r2(itens.reduce((t,i)=>t+i.v,0)),fonte:x.origem==='planilha'?'Planilha':'Brajan',brajan:true,caminho:x.situacao==='a_caminho'}}
 /* nota a caminho só conta depois que chega (lançada no Brajan ou recebida no app) */
 const entrou=n=>!n.caminho||S.recs.some(r=>nkey(r)===nkey(n));
 /* só notas com carne bovina aparecem nas listas (o Brajan manda também frango e suíno) */
@@ -1758,8 +1758,8 @@ function vNotas(){
 /* ---------- BALANÇO CARNE BOVINA (compras pela NF-e: kg e R$) ---------- */
 function calc(r){r.cmv=r.ei+r.c-r.ef;r.perdaKg=r.cmv-r.vk;r.perda=r.cmv>0?r.perdaKg/r.cmv:null;r.cmvR=r.eiR+r.cR-r.efR;r.lucro=r.vr-r.cmvR;r.margem=r.vr?r.lucro/r.vr:null;r.markup=r.cmvR?r.lucro/r.cmvR:null;return r}
 /* miúdos (fígado, coração, mocotó…) ficam fora do balanço: nas compras, nos estoques e nas vendas */
-/* produto feito na loja que só conta como carne bovina em algumas lojas (ex.: linguiça caseira: Parecis e São Felipe fabricam; Santa Luzia compra pronta) */
-const BOV_LOJA={'31408':[3,4]};
+/* produto feito na loja que só conta como carne bovina em algumas lojas (ex.: linguiça caseira: Parecis, São Felipe e Médici fabricam; Santa Luzia compra pronta) */
+const BOV_LOJA={'31408':[3,4,5]};
 /* linguiça caseira que uma loja vende mas outra fabrica: aparece (à parte) no painel de quem fabrica. Alto Alegre e Santa Luzia recebem de São Felipe */
 const LING_DE={1:4,2:4};
 const bovBal=(c,l)=>(!!PM[c]?.bov&&!PM[c]?.miudo)||(l!=null&&!!BOV_LOJA[c]?.includes(l));
@@ -1882,7 +1882,7 @@ function vBal(){
     ${balLinha('cp','+ Compras',`${B.nNotas} nota${B.nNotas===1?'':'s'}${B.nFora?` · ${B.nFora} fora da conta`:''}${B.nSem?` · ${B.nSem} sem conferência`:''}${B.nSemV?` · ${B.nSemV} sem R$`:''}`,kg(T.c),rs(T.cR),()=>balDetCompras(ids,a,b))}
     ${balLinha('ef','− Estoque final',dBR(b),kg(T.ef),rs(T.efR),()=>balDet(ids,'ef',a,b))}
     <tr class="sub"><td>= CMV</td><td class="n">${kg(T.cmv)}</td><td class="n">${rs(T.cmvR)}</td><td></td></tr>
-    ${balLinha('vd','Vendas',`${imp?'PDV (planilha)':B.erp?`Brajan, automático · ${B.erp} dia${B.erp>1?'s':''}${B.ultErp?' · '+new Date(B.ultErp).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}`:DEMO?'exemplo':'sem vendas do Brajan nem planilha'}`,kg(T.vk),rs(T.vr),()=>balDet(ids,'vd',a,b))}
+    ${balLinha('vd','Vendas',`${imp?'PDV (planilha)':B.erp?`${S.loja&&vendPlan(S.loja)?'Planilha':'Brajan, automático'} · ${B.erp} dia${B.erp>1?'s':''}${B.ultErp?' · '+new Date(B.ultErp).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}`:DEMO?'exemplo':'sem vendas do Brajan nem planilha'}`,kg(T.vk),rs(T.vr),()=>balDet(ids,'vd',a,b))}
     <tr class="sub"><td>Perda = CMV − Vendas</td><td class="n">${kg(T.perdaKg)}</td><td class="n"><span class="pill ${perdaSt(T.perda)}">${pc(T.perda)}</span></td><td></td></tr>
     <tr class="tot"><td>Lucro bruto = Vendas − CMV</td><td class="n"></td><td class="n">${rs(T.lucro)}</td><td class="n"><span class="pill lucro">${pc(T.margem)}</span></td></tr></tbody></table></div>`;
   let comp='';
@@ -2061,6 +2061,8 @@ function pnSoma(rs_){const t={vk:0,vr:0,cv:0,ck:0,cr:0,nn:0,nf:0,conf:0};rs_.for
   t.margem=t.vr?(t.vr-t.cv)/t.vr:null;t.perda=t.nf?1-t.conf/t.nf:null;return t}
 const ultCont=l=>[...S.conts.filter(c=>c.loja===l).map(c=>c.data),...Object.keys(G.cont[l]||{})].sort().pop()||'';
 const ultVend=l=>Object.values(S.vend||{}).filter(v=>v.loja===l).map(v=>v.data).sort().pop()||'';
+/* loja sem Brajan: vendas e notas lançadas por planilha (origem "planilha") */
+const vendPlan=l=>{const v=S.vend?.[l+'|'+ultVend(l)];return !!v&&v.origem==='planilha'};
 const dias=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
 function pnVar(x,y,pontos){if(x==null||y==null||!isFinite(x)||!isFinite(y)||(!pontos&&!y))return '';
   const d=pontos?(x-y)*100:(x/y-1)*100;if(Math.abs(d)<.05)return `<i>= ${S._pnCmp||'período anterior'}</i>`;
@@ -2459,7 +2461,7 @@ function vPainelLoja(l,a,b,pa,pb){const lj=S.lojas.find(x=>x.id===l),h=todayISO(
     ${notas.length?`<div class="pn-notas"><div class="pn-nl pn-nh"><span>Nota · fornecedor</span><span>Data</span><span class="n">Kg</span><span class="n">R$</span><span></span></div>${L.map(({n,x})=>{const q=bq(n),t=`<span class="pn-nf"><b>${esc(n.nf)}</b> · ${esc(fnome(n))}</span><span class="pn-nk">${dBR(n.data).slice(0,5)}</span><span class="pn-nk n">${q.kg?kgI(q.kg):''}</span><span class="pn-nk n">${q.rs?rs(q.rs):''}</span><span class="pill ${x.st}">${x.t}</span>`;
       return x.act?`<button type="button" class="pn-nl" data-act="${x.act}" data-id="${x.id}">${t}</button>`:`<div class="pn-nl">${t}</div>`}).join('')}</div>`:'<p class="pn-vazio">Nenhuma nota no período.</p>'}
     ${Object.values(S.comps||{}).some(c=>c.loja===l)?'':'<p class="hint">As notas emitidas para a loja chegam pelo Brajan. Enquanto isso, aparecem só as recebidas no app.</p>'}</section>`;
-  const av=[!uc?'Nenhuma contagem feita':dias(uc,h)>7?`Contagem atrasada (${dias(uc,h)} dias)`:'',!uv?'Sem vendas do Brajan':dias(uv,h)>3?`Brajan parado desde ${dBR(uv).slice(0,5)}`:'',lj.cnpj?'':'CNPJ da loja faltando'].filter(Boolean);
+  const av=[!uc?'Nenhuma contagem feita':dias(uc,h)>7?`Contagem atrasada (${dias(uc,h)} dias)`:'',!uv?'Sem vendas do Brajan':dias(uv,h)>(vendPlan(l)?7:3)?`${vendPlan(l)?'Vendas (planilha) só até':'Brajan parado desde'} ${dBR(uv).slice(0,5)}`:'',lj.cnpj?'':'CNPJ da loja faltando'].filter(Boolean);
   const estq=`<section class="card"><h3>Estoque</h3>${est?`<div class="pn-est"><div><small>Última contagem</small><b>${dBR(uc).slice(0,5)}</b></div><div><small>Carne bovina</small><b>${kgI(bovKg(est))} kg</b></div><div><small>Valor (custo)</small><b>${rsI(bovRsL(est,l))}</b></div></div>`:'<p class="pn-vazio">Sem contagem.</p>'}
     ${av.length?`<div class="pn-tags">${av.map(t=>`<span class="pill warn">${t}</span>`).join('')}</div>`:''}
     <button type="button" class="btn" data-act="pn-bal" data-id="${l}">Abrir balanço da loja</button></section>`;
@@ -2477,15 +2479,18 @@ function cmpDados(){const LJ=S.lojas.map(l=>({l,D:vcpDados(l.id)})),com=LJ.filte
   LJ.forEach(x=>{if(!x.D||!sel.length)return;const R=x.D.L.filter(r=>sel.includes(r.m));x.t=Object.fromEntries(K.map(k=>[k,R.reduce((s,r)=>s+(r[k]||0),0)/sel.length]));x.temPag=x.D.temPag});
   const T=com.length&&sel.length?Object.fromEntries(K.map(k=>[k,LJ.reduce((s,x)=>s+(x.t?.[k]||0),0)])):null;
   const ab=sel.some(m=>!fech.includes(m)&&m>=todayISO().slice(0,7));
+  if(T){const p=LJ.filter(x=>x.t&&x.t.pc>0);T.vrp=p.reduce((s,x)=>s+x.t.vr,0);T.np=p.length}
   return{LJ,fech,meses,sel,T,disp,ab,escolhido:!!esc_.length}}
 /* linhas: [classe, rótulo, valor (para cor e média), formato, direção (1 maior é melhor, -1 menor é melhor, 0 sem cor), texto opcional] */
 const _sb=(v,c)=>v&&c?(v-c)/v:null;
 /* [rótulo, explicação, valor (cor: maior é melhor), número grande, linha de baixo] */
 const CMP_L=[
  ['Operação','Venda − Compra · quanto sobra da venda','#0E1A3A',t=>_sb(t.vr,t.cr),v=>pc(v),t=>`R$ ${kgI(t.vr-t.cr)}/mês`],
- ['Financeiro','Venda − Pago · o que sobrou no caixa','#0E6B5A',t=>t.pc?_sb(t.vr,t.pc):null,v=>pc(v),t=>t.pc?`R$ ${kgI(t.vr-t.pc)}/mês`:'sem pagamentos'],
+ ['Financeiro','Venda − Pago · o que sobrou no caixa','#0E6B5A',t=>t.pc?_sb(t.vrp||t.vr,t.pc):null,v=>pc(v),t=>t.pc?`R$ ${kgI((t.vrp||t.vr)-t.pc)}/mês`:'sem pagamentos'],
  ['Venda ÷ compra (kg)','de cada 100 kg comprados, quantos viram venda','#1846C4',t=>t.ck?t.vk/t.ck:null,v=>pc(v),t=>`${kgI(t.vk)} de ${kgI(t.ck)} kg`],
  ['Sobra por kg vendido','preço médio − custo do kg vendido','#E0A100',t=>t.vk?(t.vr-t.cr)/t.vk:null,v=>'R$ '+F2.format(v),t=>t.vk?`custo ${F2.format(t.cr/t.vk)} · preço ${F2.format(t.vr/t.vk)}`:'—']];
+/* média por loja; o Financeiro só com as lojas que têm pagamentos */
+const cmpMedia=(T,n)=>{const M=Object.fromEntries(Object.entries(T).map(([k,v])=>[k,v/n]));if(T.np){M.pc=T.pc/T.np;M.vrp=T.vrp/T.np}return M};
 const cmpTxt=(r,t)=>{if(!t)return '—';const v=r[3](t);return v==null||!isFinite(v)?'—':r[4](v)};
 /* ---------- estoque agora (prévia): última contagem + notas que chegaram − vendas do Brajan ---------- */
 /* famílias = como a carne entra (pelo % da peça); cada código aparece na sua linha, a entrada é repartida pela venda da própria loja */
@@ -2506,7 +2511,7 @@ function estqLoja(l){const h=todayISO(),R=refCortes(),fam={},susp=[];EQ_F.forEac
   const C={};EQ_F.forEach(([p,fk,cs])=>cs.forEach(c=>{let d0=base.data,kg=bI[c]||0;cts.filter(x=>x.data>base.data&&it(x)[c]>0).forEach(x=>{d0=x.data;kg=it(x)[c]});C[c]={c,p,fk,n:eqNome(c),d0,kg,ent:0,ven:0,v14:0,v60:0}}));
   /* venda: desde a contagem, últimos 14 dias (ritmo) e últimos 60 (para repartir a entrada entre as carnes da família) */
   const d14=diaMais(h,-14),d60=diaMais(h,-60);
-  Object.values(S.vend||{}).forEach(v=>{if(v.loja!==l)return;Object.entries(v.itens||{}).forEach(([c,x])=>{const g=C[c];if(!g)return;if(v.data>g.d0||(v.data===g.d0&&!contFim(l,g.d0)))g.ven+=x.kg;if(v.data<h){if(v.data>=d14)g.v14+=x.kg;if(v.data>=d60)g.v60+=x.kg}})});
+  Object.values(S.vend||{}).forEach(v=>{if(v.loja!==l)return;Object.entries(v.itens||{}).forEach(([c,x])=>{const g=C[EQ_AL[c]||c];if(!g)return;if(v.data>g.d0||(v.data===g.d0&&!contFim(l,g.d0)))g.ven+=x.kg;if(v.data<h){if(v.data>=d14)g.v14+=x.kg;if(v.data>=d60)g.v60+=x.kg}})});
   const parte=(fk,c)=>{const cs=EQ_F.find(f=>f[1]===fk)[2],t=cs.reduce((s,x)=>s+C[x].v60,0);return t>0?C[c].v60/t:(c===cs[0]?1:0)};
   const uT=k=>(R.T.find(f=>f.k===k)?.usa||0)/100,uD=k=>(R.D.find(f=>f.k===k)?.usa||0)/100;
   const minD=Object.values(C).reduce((m,g)=>g.d0<m?g.d0:m,'9999-12-31');
@@ -2569,7 +2574,7 @@ function vEstoque(){if(S.role!=='gestor')return '';
 function vComparativo(){if(S.role!=='gestor')return '';const C=cmpDados(),com=C.LJ.filter(x=>x.t);
   if(!C.sel.length||!com.length)return `<section class="card es">${vcpSec('cmp','⚖️ Comparativo das lojas','ainda não tem mês com dados do Brajan nas lojas','<p class="pn-vazio">Sem dados.</p>')}</section>`;
   const per=C.sel.length>1?`${mesRot(C.sel[0])} a ${mesRot(C.sel[C.sel.length-1])}`:mesRot(C.sel[0]),nm=x=>esc(x.l.nome),hj=todayISO();
-  const M=Object.fromEntries(Object.entries(C.T).map(([k,v])=>[k,v/com.length])); /* média das lojas por mês */
+  const M=cmpMedia(C.T,com.length); /* média das lojas por mês */
   const on=new Set(C.sel);
   const chips=`<div class="rc-bar vcp-mes"><span class="l">Meses</span>${C.disp.slice(-4).map(m=>{const fe=C.fech.includes(m)||m<hj.slice(0,7);return `<button type="button" class="rc-ch${on.has(m)?' on':''}" data-act="cmp-mes" data-v="${m}">${on.has(m)?'✓ ':''}${mesRot(m)}${fe?'':` (até ${+hj.slice(8)})`}</button>`}).join('')}
     ${C.escolhido?'<button type="button" class="rc-ch" data-act="cmp-mes" data-v="">↺ Padrão (3 últimos fechados)</button>':''}<span class="hint" style="margin:0 0 0 6px">${C.ab?'⚠ mês aberto na média: ainda tem nota por chegar':'toque para escolher os meses da média'}</span>
@@ -2585,7 +2590,7 @@ function vComparativo(){if(S.role!=='gestor')return '';const C=cmpDados(),com=C.
     <div class="tw"><table class="cm4">${th}${tb}</table></div>
     <p class="hint" style="margin-top:8px"><span class="pill ok">verde</span> melhor loja no número · <span class="pill crit">vermelho</span> pior · valores por mês, mesmas contas do quadro Venda × Compra × Pagamento de cada loja · toque no nome da loja para abrir o painel dela${fora.length?` · ${fora.join(', ')} fica de fora (sem Brajan)`:''}.</p>`)}</section>`}
 function exportarCmp(){if(typeof XLSX==='undefined'){toast('Sem a biblioteca do Excel. Verifique a internet e tente de novo.');return}
-  const C=cmpDados(),com=C.LJ.filter(x=>x.t);if(!C.sel.length||!com.length)return;const M=Object.fromEntries(Object.entries(C.T).map(([k,v])=>[k,v/com.length]));
+  const C=cmpDados(),com=C.LJ.filter(x=>x.t);if(!C.sel.length||!com.length)return;const M=cmpMedia(C.T,com.length);
   const aoa=[['Comparativo das lojas · carne bovina (por mês)',C.sel.map(mesRot).join(', ')],[`Gerado em ${nowBR()}`],[],['',...com.map(x=>x.l.nome),`Média das ${com.length} lojas`]];
   CMP_L.forEach(r=>{aoa.push([r[0],...com.map(x=>cmpTxt(r,x.t)),cmpTxt(r,M)],['  '+r[1],...com.map(x=>r[5](x.t)),r[5](M)])});
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:44},...com.map(()=>({wch:26})),{wch:26}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Comparativo');
@@ -2624,7 +2629,7 @@ function vPainel(){
     const atr=!uc?'Sem contagem':dias(uc,h)>7?'Contagem atrasada':'';if(atr){tags.push(['warn',atr]);st='warn'}
     if(r.perda!=null&&r.perda*100>=S.set.perdaCrit){tags.push(['crit','Perda acima do limite']);st='crit'}else if(r.perda!=null&&r.perda*100>=S.set.perdaAt){tags.push(['warn','Perda em atenção']);if(st==='ok')st='warn'}
     const sp=S.recs.filter(x=>x.loja===l.id&&!confDoRec(x)).length;if(sp){tags.push(['warn',`${sp} nota${sp>1?'s':''} sem pesagem`]);if(st==='ok')st='warn';pend.push(['',`${esc(l.nome)}: ${sp} nota${sp>1?'s recebidas':' recebida'} sem pesagem`])}
-    tags.push(uv&&dias(uv,h)<=3?['ok','Brajan ok']:uv?['warn','Brajan parado desde '+dBR(uv).slice(0,5)]:['sem','Sem Brajan']);
+    tags.push(vendPlan(l.id)?[dias(uv,h)<=7?'ok':'warn','Planilha até '+dBR(uv).slice(0,5)]:uv&&dias(uv,h)<=3?['ok','Brajan ok']:uv?['warn','Brajan parado desde '+dBR(uv).slice(0,5)]:['sem','Sem Brajan']);
     r.crit.forEach(({c,perda})=>pend.push(['crit',`${esc(l.nome)}: perda de ${pc(perda)} na NF ${esc(c.nf)} (${esc(fnome(c))})`,c.id]));
     return `<button type="button" class="pn-lj ${st}" data-act="pn-loja" data-id="${l.id}" title="Abrir o painel da loja"><h3>${esc(l.nome)}</h3><span class="c">${esc(l.cidade||'')}</span>
       ${(()=>{const D=vcpDados(l.id),M=D?.med?vcpCalc(D.med):null,ok=!!(M&&M.vr),fin=ok&&D.temPag?(M.vr-M.pc)/M.vr:null,so=sobraReal(l.id);
