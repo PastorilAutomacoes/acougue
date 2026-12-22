@@ -2206,7 +2206,7 @@ const FAM_T=[
  {k:'pat',n:'Patinho',pes:['31395','1006'],vend:['31395'],emb:8.4,u:1},
  {k:'file',n:'Filé mignon + cordão + bananinha',pes:['31405','1012','1013','33722'],vend:['31405','33722'],emb:4.3,u:1},
  {k:'pic',n:'Picanha + cabeça',pes:['31409','1001','55043'],vend:['31409','55043'],emb:2.2,u:1},
- {k:'musc',n:'Músculo traseiro',pes:['31403','1009'],vend:['31403'],emb:6.8},
+ {k:'musc',n:'Músculo',pes:['31403','1009','33725'],vend:['31403','33725'],emb:6.8},
  {k:'fral',n:'Fraldinha (do traseiro)',pes:['31404','1008'],vend:[],emb:2.6},
  {k:'ret',n:'Retalho',pes:['1016'],vend:[],emb:4.0}];
 const FAM_D=[
@@ -2247,7 +2247,7 @@ function cortesDados(l,a,b){a=calcIni(a);const R=refCortes(),K={},V={},VR={};
   const usados=new Set(),linha=(n,ks,esp,ven)=>{ks.forEach(k=>usados.add(k));const v=ven!=null?ven:sm(V,ks),r=ks.length&&ven==null?sm(VR,ks):null;return{n,ks,ven:v,esp,pr:r&&v?r/v:pm}};
   const rT=R.T.find(f=>f.k==='ret').usa/100;
   const pcx=v=>F1.format(v)+'%',uT=k=>R.T.find(f=>f.k===k).usa,uD=k=>R.D.find(f=>f.k===k)?.usa||0;
-  const gT=[...cortes.filter(c=>c.u).map(c=>({...linha(c.n,c.vend,c.esp),pct:pcx(c.usa)})),{...linha('Músculo traseiro',['31403'],tras*uT('musc')/100+sm(K,['31403'])*REND_CX),pct:pcx(uT('musc'))},
+  const gT=[...cortes.filter(c=>c.u).map(c=>({...linha(c.n,c.vend,c.esp),pct:pcx(c.usa)})),{...linha('Músculo',['31403','33725'],tras*uT('musc')/100+sm(K,['31403','33725'])*REND_CX),pct:pcx(uT('musc'))},
     linha('Bisteca',['31398'],null)];
   const gC=[linha('Costela minga',['31399'],null),linha('Costela ripa',['33727'],null),{...linha('Fraldinha',['31404'],null),nota:'toda, venha no traseiro ou na costela'}];
   const espC=pa*REND_PA+tras*FRAL_T+sm(K,['31404'])*REND_CX; /* costela 95% + 1 fraldinha por traseiro (+ fraldinha comprada em caixa) */
@@ -2261,7 +2261,7 @@ function cortesDados(l,a,b){a=calcIni(a);const R=refCortes(),K={},V={},VR={};
   const blocoD={n:'Acém + paleta + segunda + americano',nota:'saem uns dos outros: conferir juntos',ven:dPal.ven+dAce.ven+dSeg.ven+dAme.ven,esp:dPal.esp+dAce.esp,pct:pcx(uD('paleta')+uD('acem')),blk:1,pr:pm};
   const gD=[dPal,dAce,dPei,dSeg,dAme,dMoi,dCup,dOss].filter(x=>x.ven>.5||x.esp>.5);if(dSeg.ven+dAme.ven+dPal.ven+dAce.ven>.5)gD.push(blocoD);
   gC.forEach(x=>x.g=1);[dCup,dOss].forEach(x=>x.sr=1);
-  const cxUsado=new Set([...FAM_T.flatMap(f=>f.vend),'31403',...Object.values(DIAN_VEND).flat()]),cxOutros=Object.entries(K).filter(([k])=>![...Q_TRAS,...Q_DIAN,...Q_PA].includes(k)&&!cxUsado.has(k)&&bovBal(k,l)).reduce((t,[,v])=>t+v,0);
+  const cxUsado=new Set([...FAM_T.flatMap(f=>f.vend),...Object.values(DIAN_VEND).flat()]),cxOutros=Object.entries(K).filter(([k])=>![...Q_TRAS,...Q_DIAN,...Q_PA].includes(k)&&!cxUsado.has(k)&&bovBal(k,l)).reduce((t,[,v])=>t+v,0);
   const nm=c=>PM[c]?.n||(NOME_BJ(c).replace(/^CB\s+/i,'').replace(/\s+KG$/i,'').toLowerCase().replace(/^./,x=>x.toUpperCase()))||c;
   const outros=Object.keys(V).filter(c=>bovBal(c,l)&&!usados.has(c)&&V[c]>.5).sort((x,y)=>V[y]-V[x]).map(c=>linha(nm(c),[c],null));
   const gO=outros;
@@ -2495,14 +2495,16 @@ const cmpTxt=(r,t)=>{if(!t)return '—';const v=r[3](t);return v==null||!isFinit
 /* ---------- estoque agora (prévia): última contagem + notas que chegaram − vendas do Brajan ---------- */
 /* famílias = como a carne entra (pelo % da peça); cada código aparece na sua linha, a entrada é repartida pela venda da própria loja */
 const EQ_F=[
- ['T','pic',['31409','55043']],['T','file',['31405','33722']],['T','contra',['33730','39665']],['T','alc',['31393','31402','59884']],
+ ['T','pic',['31409','55043']],['T','file',['31405','33722']],['T','contra',['33730','39665']],['T','alc',['31393']],
  ['T','cm',['31396']],['T','cd',['31394']],['T','pat',['31395']],['T','musc',['31403']],
  ['C','cos',['31399','33727']],['C','fral',['31404']],
  ['D','bl',['33717','33721','31397','67866','33720','37608','Lmviigk94']],['D','peito',['31407']],['D','moida',['31400']]];
-/* códigos da pesagem do app que são a mesma carne do caixa */
-const EQ_AL={'1001':'31409','1012':'31405','1013':'31405','1003':'33730','1002':'31393','1007':'31402','1019':'31393','1004':'31396','1005':'31394','1006':'31395','1009':'31403','1008':'31404','1011':'33721','1014':'31397','1015':'31407','1016':'31400','1017':'31400'};
+/* códigos que são a mesma carne no estoque: os da pesagem do app e os que a loja mistura no caixa
+   (músculo dianteiro sai como traseiro; "alcatra com maminha" é pesada assim e vendida como alcatra ou maminha) */
+const EQ_AL={'1001':'31409','1012':'31405','1013':'31405','1003':'33730','1002':'31393','1007':'31393','1019':'31393','31402':'31393','59884':'31393','33725':'31403','1004':'31396','1005':'31394','1006':'31395','1009':'31403','1008':'31404','1011':'33721','1014':'31397','1015':'31407','1016':'31400','1017':'31400'};
 const EQ_LIM=[5,7]; /* até 5 dias normal · 5 a 7 atenção · mais de 7 parada (definido pelo gestor) */
-const eqNome=c=>PM[c]?.n||(NOME_BJ(c).replace(/^CB\s+/i,'').replace(/\s+KG$/i,'').toLowerCase().replace(/^./,x=>x.toUpperCase()))||c;
+const EQ_NM={'31393':'Alcatra + maminha','31403':'Músculo'};
+const eqNome=c=>EQ_NM[c]||PM[c]?.n||(NOME_BJ(c).replace(/^CB\s+/i,'').replace(/\s+KG$/i,'').toLowerCase().replace(/^./,x=>x.toUpperCase()))||c;
 function estqLoja(l){const h=todayISO(),R=refCortes(),fam={},susp=[];EQ_F.forEach(f=>f[2].forEach(c=>fam[c]=f));
   const cts=S.conts.filter(c=>c.loja===l).sort((a,b)=>a.data.localeCompare(b.data));if(!cts.length)return null;
   const it=c=>{const o={};Object.entries(c.itens||{}).forEach(([k,v])=>{const kk=EQ_AL[k]||k;o[kk]=(o[kk]||0)+v});return o};
