@@ -787,7 +787,7 @@ function newNForm(loja){return{loja:loja||1,nf:'',forn:'',data:todayISO(),kg:'',
 function newCd(loja){return{loja:loja||1,data:todayISO(),modo:'app',pes:[],prod:null,peso:'',linhas:[{c:'',kg:''}]}}
 const S={role:'conferente',loja:1,tab:'nf',openId:null,filtro:'todas',nfiltro:'todas',mesC:MES0,mesN:MES0,bal:{a:CONTS[0],b:CONTS[2]},set:structuredClone(DEF_SET),
   lojas:structuredClone(DEF_LOJAS),prods:{},vimp:{},vend:{},custos:{},comps:{},pags:{},transfs:[],tf:null,pn:{p:'mes',a:'',b:''},apps:[],notasApp:[],conts:[],mods:{},used:[],apel:{},
-  recs:[],rf:newRf(1),draft:newDraft(1),nForm:newNForm(1),cd:newCd(1),done:null,doneComp:false,confirm:false,cconfirm:false,resetAsk:false,users:[],user:null,uForm:{nome:'',usuario:'',perfil:'conferente',loja:1},uCode:null,
+  recs:[],rf:newRf(1),draft:newDraft(1),par:{},nForm:newNForm(1),cd:newCd(1),done:null,doneComp:false,confirm:false,cconfirm:false,resetAsk:false,users:[],user:null,uForm:{nome:'',usuario:'',perfil:'conferente',loja:1},uCode:null,
   lg:{modo:'entrar',usuario:'',erro:'',busy:false},boot:true};
 const curUser=()=>S.users.find(u=>u.id===S.user)||null;
 function applyUser(){const u=curUser();if(!u){S.user=null;return}S.role=u.perfil;if(u.perfil!=='gestor')S.loja=u.loja;else if(S.loja==null)S.loja=0}
@@ -894,9 +894,9 @@ addEventListener('pagehide',()=>{guardarCacheJa();saveDrafts()});
 setInterval(()=>{if(document.visibilityState==='visible')sincronizar()},30000);
 
 /* rascunhos (pesagem em andamento, nota sendo digitada, contagem) ficam só neste aparelho */
-function saveDrafts(){if(!S.user)return;try{localStorage.setItem(KEY+':rasc:'+S.user,JSON.stringify({rf:S.rf,draft:S.draft,cd:S.cd,loja:S.loja}))}catch(e){}}
+function saveDrafts(){if(!S.user)return;try{localStorage.setItem(KEY+':rasc:'+S.user,JSON.stringify({rf:S.rf,draft:S.draft,par:S.par,cd:S.cd,loja:S.loja}))}catch(e){}}
 function loadDrafts(){try{const d=JSON.parse(localStorage.getItem(KEY+':rasc:'+S.user)||'null');if(!d)return;
-  if(d.rf)S.rf={...newRf(),...d.rf};if(d.draft)S.draft={...newDraft(),...d.draft};if(d.cd)S.cd={...newCd(),...d.cd};if(d.loja!=null)S.loja=d.loja}catch(e){}}
+  if(d.rf)S.rf={...newRf(),...d.rf};if(d.draft)S.draft={...newDraft(),...d.draft};if(d.par)S.par=d.par;if(d.cd)S.cd={...newCd(),...d.cd};if(d.loja!=null)S.loja=d.loja}catch(e){}}
 /* aba aberta: sobrevive ao "puxar para atualizar", mas o app aberto de novo começa em Nota Fiscal */
 const guardaAba=()=>{try{sessionStorage.setItem(KEY+':aba',JSON.stringify({tab:S.tab,openId:S.openId}))}catch(e){}};
 function lerAba(){try{const a=JSON.parse(sessionStorage.getItem(KEY+':aba')||'null');if(a?.tab){S.tab=a.tab;S.openId=a.openId||null}}catch(e){}}
@@ -975,7 +975,7 @@ async function entrouComSessao(){
 }
 function saiu(){SY.on=false;clearTimeout(SY.tPush);SY.base=new Map();SY.cursor=null;SY.pend=0;
   Object.assign(S,{user:null,users:[],recs:[],apps:[],notasApp:[],conts:[],prods:{},vimp:{},vend:{},custos:{},comps:{},pags:{},used:[],apel:{},mods:{},set:structuredClone(DEF_SET),lojas:structuredClone(DEF_LOJAS),
-    rf:newRf(1),draft:newDraft(1),cd:newCd(1),nForm:newNForm(1),openId:null,done:null,confirm:false,cconfirm:false,uCode:null,tab:'nf'});
+    rf:newRf(1),draft:newDraft(1),par:{},cd:newCd(1),nForm:newNForm(1),openId:null,done:null,confirm:false,cconfirm:false,uCode:null,tab:'nf'});
   Object.keys(PM).forEach(k=>delete PM[k]);PROD.forEach(p=>PM[p.c]={...p});PM.CX={...PCX};PM.MIUDO={...PMI}}
 async function lgEnviar(){
   const v=id=>document.getElementById(id)?.value.trim()||'';
@@ -1366,33 +1366,44 @@ function erros(d){const e=[];if(!d.comp&&!d.rec)e.push('Escolha a nota recebida.
 /* notas recebidas (aba Nota Fiscal) que ainda não foram conferidas */
 const recsPendentes=()=>S.recs.filter(r=>(!S.loja||r.loja===S.loja)&&!confDoRec(r)).sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora));
 function vEscolherNota(){
-  const list=recsPendentes();
+  const list=recsPendentes(), abre=n=>n?`<b class="hint">▶ Continuar (${n} peso${n>1?'s':''})</b>`:'<span class="hint">Conferir →</span>';
+  const comps=Object.keys(S.par).filter(k=>k.startsWith('c:')).map(k=>getConf(k.slice(2))).filter(c=>c&&(!S.loja||c.loja===S.loja));
   return `<section class="card" style="max-width:720px">
     <div class="card-h"><h2>Qual nota vai conferir?</h2><span class="tag">${list.length} aguardando</span></div>
     <div class="rows">${list.length?list.map(r=>`<button type="button" class="row" data-act="startrec" data-id="${r.id}">
       <div class="row-main"><b>NF ${esc(r.nf)} · ${esc(fnome(r))}</b><span>${S.loja?'':esc(lojaNome(r.loja))+' · '}Recebida ${dBR(r.data)} ${r.hora} · ${esc(r.por)}</span></div>
-      <div class="row-side">${S.role==='conferente'?'':r.dig?'<span class="pill ok">Pesos digitados</span>':notaDe(r)?'<span class="pill ok">XML no sistema</span>':'<span class="pill sem">Às cegas</span>'}<span class="hint">Conferir →</span></div></button>`).join('')
-      :`<div class="empty">Nenhuma nota aguardando conferência. Quando o caminhão chegar, receba a nota na aba <b>Nota Fiscal</b>.</div>`}</div>
+      <div class="row-side">${S.role==='conferente'?'':r.dig?'<span class="pill ok">Pesos digitados</span>':notaDe(r)?'<span class="pill ok">XML no sistema</span>':'<span class="pill sem">Às cegas</span>'}${abre(pesosDe(r.id))}</div></button>`).join('')
+      :`<div class="empty">Nenhuma nota aguardando conferência. Quando o caminhão chegar, receba a nota na aba <b>Nota Fiscal</b>.</div>`}${comps.map(c=>`<button type="button" class="row" data-act="comp" data-id="${c.id}">
+      <div class="row-main"><b>NF ${esc(c.nf)} · ${esc(fnome(c))}</b><span>Complemento em andamento</span></div><div class="row-side">${abre(pesosDe('c:'+c.id))}</div></button>`).join('')}</div>
     <button type="button" class="btn" data-act="tab" data-v="nf" style="align-self:flex-start">Receber nota</button>
   </section>`;
 }
+/* várias conferências abertas ao mesmo tempo: cada nota guarda as próprias pesagens neste aparelho (S.par);
+   trocar de nota nunca trava nem apaga peso. Chave: id da nota recebida, ou 'c:'+id no complemento. */
+const temAlvo=d=>d.comp?!!getConf(d.comp):S.recs.some(r=>r.id===d.rec);
+function guardaPesagem(){const d=S.draft;
+  if(d.pes.length){
+    if(!d.comp&&!d.rec&&d.nf){const r=S.recs.find(x=>x.nf===d.nf&&x.forn===d.forn&&x.loja===d.loja&&!confDoRec(x)&&!S.par[x.id]);if(r)d.rec=r.id} /* perdeu o vínculo: religa pelo número */
+    S.par[d.comp?'c:'+d.comp:d.rec||'x'+Date.now()]=d}
+  S.confirm=false;S.contAberto=false;S.draft={...newDraft(d.loja),grupo:d.grupo,modo:d.modo,tara:d.tara}}
+function retomaPesagem(k){const d=S.par[k];if(!d)return false;delete S.par[k];S.draft={...newDraft(d.loja),...d};return true}
+const pesosDe=k=>{const d=S.draft;return ((d.comp?'c:'+d.comp:d.rec)===k?d:S.par[k])?.pes.length||0};
 function vConferir(){
   if(S.done)return vDone();
+  if(!temAlvo(S.draft)&&(S.draft.pes.length||S.draft.rec||S.draft.comp)){guardaPesagem();saveDrafts()} /* a nota sumiu: guarda os pesos e volta para a lista */
   const d=S.draft, compC=d.comp?getConf(d.comp):null;
-  if(d.comp&&!compC){d.comp=null}
   const rec=d.rec?S.recs.find(r=>r.id===d.rec):null;
-  if(d.rec&&!rec)d.rec=null;
   if(!d.comp&&!d.rec)return vEscolherNota();
   const res=resumo(d), tot=totalKg(d), er=erros(d);
   let nfCard;
   if(compC){
-    nfCard=`<section class="card"><div class="compbar"><div><b>Complemento</b> · NF ${esc(compC.nf)} · ${esc(fnome(compC))}<br><span class="hint">A conferência original não muda. Estas pesagens entram à parte, com hora e nome.</span></div><button type="button" class="btn sm" data-act="comp-cancel">Cancelar complemento</button></div></section>`;
+    nfCard=`<section class="card"><div class="compbar"><div><b>Complemento</b> · NF ${esc(compC.nf)} · ${esc(fnome(compC))}<br><span class="hint">A conferência original não muda. Estas pesagens entram à parte, com hora e nome.</span></div><button type="button" class="btn sm" data-act="trocarnota">Trocar</button><button type="button" class="btn sm" data-act="comp-cancel">Cancelar complemento</button></div></section>`;
   }else{
     const extra=S.role==='conferente'?'':rec.dig?' · pesos digitados':notaDe(rec)?' · XML ✓':' · às cegas';
     const vp=S.role!=='conferente'||S.set.confPesos, pl=rec.lida?.pl||r3((rec.dig||[]).reduce((t,x)=>t+x.kg,0));
     nfCard=`<section class="card nfmini"><div class="nfl"><b>NF ${esc(rec.nf)}</b><span>${esc(fnome(rec)||'')} · ${esc(lojaNome(rec.loja))}${extra}</span></div>
       ${vp&&pl?`<div class="nfpl"><small>Peso líquido</small><b>${kg(pl)} kg</b></div>`:''}
-      ${d.pes.length?'':`<button type="button" class="btn sm ghost" data-act="trocarnota">Trocar</button>`}
+      <button type="button" class="btn sm ghost" data-act="trocarnota">Trocar</button>
       ${vp&&rec.dig?.length?`<button type="button" class="btn sm ghost nfver" data-act="veritens">${S.verItens?'Esconder itens ▴':'Ver itens da nota ▾'}</button>${S.verItens?`<div class="nfitens">${rec.dig.map(x=>`<div><span>${esc(x.c?(PM[x.c]?.n||x.c):GRB[x.g]+' (peça)')}</span><b>${kg(x.kg)} kg</b></div>`).join('')}</div>`:''}`:''}</section>`;
   }
   /* peças e carnes que vieram na nota (pesos lidos da foto ou digitados) */
@@ -1703,7 +1714,7 @@ function vNF(){
   const listaHTML=()=>`<div class="rows">${recebidas.length?recebidas.map(r=>{const c=confDoRec(r),trav=!g&&(r.lock||!!c);
       return `<div class="row static"><div class="row-main"><b>NF ${esc(r.nf)} · ${esc(fnome(r))}</b><span>${S.loja?'':esc(lojaNome(r.loja))+' · '}${dBR(r.data)} ${r.hora} · ${esc(r.por)}${g?` · ${r.dig?'pesos digitados':'às cegas'} · ${notaDe(r)?'XML ✓':'aguardando XML'}`:''}</span></div>
       <div class="row-side">${S.recDel===r.id?`<span class="hint">${c?'Excluir a nota <b>e a conferência</b>?':'Excluir esta nota?'}</span><div class="inrow"><button type="button" class="btn sm" data-act="rec-del-no">Não</button><button type="button" class="btn sm pri" data-act="rec-del-ok" data-id="${r.id}">Excluir</button></div>`
-        :`${c?statusPill(analise(c)):`<button type="button" class="btn sm pri" data-act="startrec" data-id="${r.id}">${S.draft.rec===r.id&&S.draft.pes.length?`▶ Continuar (${S.draft.pes.length} pesos)`:'Conferir'}</button>`}<div class="inrow">${!trav?`<button type="button" class="btn sm ghost" data-act="rec-edit" data-id="${r.id}">Corrigir</button>`:''}${podeExcluirRec(r)?`<button type="button" class="btn sm ghost" data-act="rec-del" data-id="${r.id}">Excluir</button>`:''}</div>`}</div></div>`}).join('')
+        :`${c?statusPill(analise(c)):`<button type="button" class="btn sm pri" data-act="startrec" data-id="${r.id}">${pesosDe(r.id)?`▶ Continuar (${pesosDe(r.id)} peso${pesosDe(r.id)>1?'s':''})`:'Conferir'}</button>`}<div class="inrow">${!trav?`<button type="button" class="btn sm ghost" data-act="rec-edit" data-id="${r.id}">Corrigir</button>`:''}${podeExcluirRec(r)?`<button type="button" class="btn sm ghost" data-act="rec-del" data-id="${r.id}">Excluir</button>`:''}</div>`}</div></div>`}).join('')
       :'<div class="empty">Nenhuma nota recebida ainda.</div>'}</div>`;
   return `<div class="nfwrap">
     ${acc('rec',1,ed?'Corrigir nota recebida':'Receber nota','',recebHTML)}
@@ -2822,7 +2833,7 @@ const A={
     S.diag=L.join(String.fromCharCode(10));S.diagRodando=false;render()},
   'treino-apagar':()=>{S.treinoDel=true;render()},
   'treino-apagar-nao':()=>{S.treinoDel=false;render()},
-  'treino-apagar-ok':()=>{S.recs=[];S.apps=[];S.conts=[];S.rf=newRf(99);S.draft=newDraft(99);S.cd=newCd(99);S.done=null;S.openId=null;S.treinoDel=false;LER={f:null,imgs:[]};LENDO=null;resetIdx();save();S.tab='nf';render();scrollTo(0,0);toast('Treino apagado. Pode começar de novo.')},
+  'treino-apagar-ok':()=>{S.recs=[];S.apps=[];S.conts=[];S.rf=newRf(99);S.draft=newDraft(99);S.par={};S.cd=newCd(99);S.done=null;S.openId=null;S.treinoDel=false;LER={f:null,imgs:[]};LENDO=null;resetIdx();save();S.tab='nf';render();scrollTo(0,0);toast('Treino apagado. Pode começar de novo.')},
   exemplo:el=>{const ex=EXEMPLOS[+el.dataset.i];if(!ex)return;const n=structuredClone(ex.nota);
     while(S.recs.some(r=>r.nf===n.numero&&r.loja===S.rf.loja))n.numero=String(+n.numero+1); /* dá para repetir o exemplo */
     S.rf=newRf(S.rf.loja);aplicarLeitura(n,'exemplo');S.rf.exemplo=true;save();render()},
@@ -2927,16 +2938,16 @@ const A={
     const cf=confDoRec(r);if(cf){S.apps=S.apps.filter(x=>x.id!==cf.id);if(S.openId===cf.id)S.openId=null}
     S.recs=S.recs.filter(x=>x.id!==r.id);resetIdx();
     if(r.chave)S.used=S.used.filter(ch=>ch!==r.chave);
-    if(S.draft.rec===r.id)S.draft=newDraft(S.draft.loja);
+    if(S.draft.rec===r.id)S.draft=newDraft(S.draft.loja);delete S.par[r.id];
     if(S.rf.edit===r.id)S.rf=newRf(S.rf.loja);
     save();render();toast(`NF ${r.nf} excluída das notas recebidas.`)},
   startrec:el=>{const d=S.draft,r=S.recs.find(x=>x.id===el.dataset.id);if(!r)return;
-    if(d.pes.length&&d.rec!==r.id){toast('Há uma conferência em andamento. Finalize ou remova as pesagens dela antes.');S.tab='conferir';render();return}
     /* mesma nota já com pesagens: só volta para a conferência, sem apagar nada */
-    if(d.rec===r.id&&d.pes.length){S.done=null;S.tab='conferir';guardaAba();render();scrollTo(0,0);toast(`Continuando a NF ${r.nf}: ${d.pes.length} pesage${d.pes.length>1?'ns':'m'} guardada${d.pes.length>1?'s':''}.`);return}
+    if(!(d.rec===r.id&&d.pes.length))guardaPesagem();
+    if(S.draft.rec===r.id||retomaPesagem(r.id)){const n=S.draft.pes.length;S.done=null;S.tab='conferir';save();render();scrollTo(0,0);toast(`Continuando a NF ${r.nf}: ${n} pesage${n>1?'ns':'m'} guardada${n>1?'s':''}.`);return}
     S.draft={...newDraft(r.loja),rec:r.id,nf:r.nf,forn:r.forn,chave:r.chave,data:r.data,grupo:d.grupo,modo:d.modo,tara:d.tara};
     S.done=null;S.tab='conferir';save();render();scrollTo(0,0)},
-  trocarnota:()=>{const d=S.draft;if(d.pes.length)return;d.rec=null;save();render()},
+  trocarnota:()=>{guardaPesagem();save();render();scrollTo(0,0)},
   fin:()=>{S.confirm=true;render()},
   'fin-cancel':()=>{S.confirm=false;render()},
   'fin-ok':()=>{
@@ -2961,9 +2972,9 @@ const A={
     if(navigator.share){try{await navigator.share({text:txt});return}catch(e){if(e?.name==='AbortError')return}}
     window.open(waLink(el.dataset.n,txt),'_blank','noopener')},
   nova:()=>{S.done=null;render()},
-  comp:el=>{const d=S.draft;
-    if(d.pes.length&&d.comp!==el.dataset.id){toast('Há uma conferência em andamento. Finalize ou remova as pesagens dela antes do complemento.');S.tab='conferir';render();return}
-    if(d.pes.length){S.done=null;S.openId=null;S.tab='conferir';guardaAba();render();scrollTo(0,0);return} /* mesmo complemento: continua de onde parou */
+  comp:el=>{const d=S.draft,k='c:'+el.dataset.id;
+    if(!(d.comp===el.dataset.id&&d.pes.length))guardaPesagem();
+    if(S.draft.comp===el.dataset.id||retomaPesagem(k)){S.done=null;S.openId=null;S.tab='conferir';save();render();scrollTo(0,0);return} /* mesmo complemento: continua de onde parou */
     const c=getConf(el.dataset.id);S.draft={...newDraft(c.loja),comp:c.id,nf:c.nf,forn:c.forn,grupo:d.grupo,modo:d.modo,tara:d.tara};S.done=null;S.openId=null;S.tab='conferir';save();render();scrollTo(0,0)},
   'comp-cancel':()=>{S.draft=newDraft(S.draft.loja);S.confirm=false;save();render()},
   cmodo:el=>{S.cd.modo=el.dataset.v;S.cconfirm=false;save();render()},
@@ -3075,7 +3086,7 @@ const A={
   'reset-no':()=>{S.resetAsk=false;render()},
   'reset-ok':()=>{S.apps=[];S.recs=[];S.rf=newRf(S.loja||1);S.notasApp=[];S.conts=[];S.mods={};S.vimp={};S.used=[];S.prods={};
     Object.keys(PM).forEach(k=>delete PM[k]);PROD.forEach(p=>PM[p.c]={...p});PM.CX={...PCX};PM.MIUDO={...PMI};
-    S.set=structuredClone(DEF_SET);S.draft=newDraft(S.loja||1);S.cd=newCd(S.loja||1);S.done=null;S.resetAsk=false;save();render();toast('Dados de exemplo restaurados.')},
+    S.set=structuredClone(DEF_SET);S.draft=newDraft(S.loja||1);S.par={};S.cd=newCd(S.loja||1);S.done=null;S.resetAsk=false;save();render();toast('Dados de exemplo restaurados.')},
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(el&&A[el.dataset.act])A[el.dataset.act](el)});
 /* tocar na foto da nota abre em tela cheia: toque amplia, setas trocam de folha, X ou "voltar" do celular fecham */
